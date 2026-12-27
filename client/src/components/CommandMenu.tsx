@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { EMAIL, RESUME, pages, papers, profiles, projects } from "../data";
 import { navigate } from "../lib/router";
-import { toggleMotion, toggleNight } from "../lib/settings";
+import { toggleNight } from "../lib/settings";
 
 interface Item {
   label: string;
@@ -22,7 +22,6 @@ const ITEMS: Item[] = [
   { label: "Download resume", hint: "PDF", run: visit(RESUME) },
   { label: "Copy email address", hint: EMAIL, run: () => void navigator.clipboard?.writeText(EMAIL).catch(() => undefined) },
   { label: "Switch light or dark mode", hint: "Setting", run: toggleNight },
-  { label: "Pause or play movement", hint: "Setting", run: toggleMotion },
   ...profiles.map((p) => ({ label: p.label, hint: "Profile", run: visit(p.href) })),
 ];
 

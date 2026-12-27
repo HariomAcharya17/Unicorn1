@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { furnish } from "./furniture";
+import { createFurnisher } from "./furniture";
 import type { Place } from "./furniture";
 import { PETALS } from "./flowers";
 import type { Bloom, createFlorist } from "./flowers";
@@ -7,7 +7,7 @@ import type { createMosaics } from "./mosaic";
 
 /*
  * The last stop: a park with two curved benches of concrete and polished granite around a paved
- * circle, a flower arch, white pavilions on the lawn and feathery branches overhead. The lawn and
+ * circle, the greeting on a plain board, and feathery branches overhead. The lawn and
  * the trees behind it are a photographed panorama, projected onto the ground and the sky.
  */
 interface Site {
@@ -21,15 +21,15 @@ interface Site {
   phone: boolean;
   dark: number;
   renderer: THREE.WebGLRenderer;
-  gold: THREE.Material;
   florist: ReturnType<typeof createFlorist>;
   mosaics: ReturnType<typeof createMosaics>;
   lit: <T extends THREE.MeshStandardMaterial>(m: T) => T;
   keep: <T extends { dispose: () => void }>(x: T) => T;
 }
-export const ARCH = { back: 4.75, half: 2.05, rise: 3.05 };
+/** How far behind the middle of the circle the greeting stands. */
+export const BOARD = 4.75;
 
-export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, renderer, gold, florist, mosaics, lit, keep }: Site) {
+export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, renderer, florist, mosaics, lit, keep }: Site) {
   const S = THREE.MeshStandardMaterial;
   const group = new THREE.Group();
   const uDark = { value: dark };
@@ -73,9 +73,9 @@ export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, render
           day += vec3(0.12, 0.04, 0.05) * exp(-abs(up) * 5.0) * smoothstep(0.35, 0.7, dot(day, vec3(0.33))) * sky;
           float light = dot(day, vec3(0.3, 0.59, 0.11));
           // Evening: the same park after sunset, with a last band of rose on the horizon.
-          vec3 eve = mix(day, vec3(light), 0.45) * vec3(0.17, 0.16, 0.27);
+          vec3 eve = mix(day, vec3(light), 0.25) * vec3(0.44, 0.42, 0.54);
           float open = smoothstep(0.3, 0.75, light) * step(0.0, up);
-          eve += open * mix(vec3(0.42, 0.17, 0.22), vec3(0.045, 0.04, 0.12), smoothstep(0.02, 0.5, up));
+          eve += open * mix(vec3(0.5, 0.26, 0.3), vec3(0.12, 0.11, 0.26), smoothstep(0.02, 0.5, up));
           gl_FragColor = vec4(mix(day, eve, uDark), 1.0);
         }`,
     }),
@@ -170,34 +170,7 @@ export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, render
     add(curve(3.14, 3.84, a0, a1, 0.055, 0.012), granite, cx, low + 0.455, cz);
   }
 
-  /* ---------- Flower arch ---------- */
-
-  const { back, half, rise } = ARCH;
-  const spring = rise - half * 0.62;
-  const arch = new THREE.CatmullRomCurve3(
-    Array.from({ length: 25 }, (_, i) => {
-      const t = i / 24;
-      if (t < 0.25) return new THREE.Vector3(-half, spring * (t / 0.25), 0);
-      if (t > 0.75) return new THREE.Vector3(half, spring * ((1 - t) / 0.25), 0);
-      const a = Math.PI * (1 - (t - 0.25) / 0.5);
-      return new THREE.Vector3(Math.cos(a) * half, spring + Math.sin(a) * half * 0.62, 0);
-    }),
-  );
-  const pipe = keep(new THREE.TubeGeometry(arch, 80, 0.022, 10));
-  for (const d of [-0.2, 0.2]) add(pipe, gold, cx, low, cz - back + d);
-  const blooms: Bloom[] = [];
   const at = new THREE.Vector3();
-  const many = phone ? 190 : 430;
-  for (let i = 0; i < many; i++) {
-    const t = i / (many - 1);
-    arch.getPoint(t, at);
-    const a = rand() * Math.PI * 2;
-    // Fuller towards the top and at the feet.
-    const full = 0.13 + 0.13 * Math.abs(Math.cos(t * Math.PI * 2)) + rand() * 0.05;
-    const to = new THREE.Vector3(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.35 + rand() * 0.8).normalize();
-    blooms.push({ x: cx + at.x + to.x * full, y: low + Math.max(0.08, at.y + to.y * full), z: cz - back + (rand() - 0.4) * 0.42 + to.z * 0.08, to, size: 0.13 + rand() ** 2 * 0.17, color: PETALS[Math.floor(rand() ** 1.25 * PETALS.length)] });
-  }
-  group.add(florist(blooms, 4, true));
 
   /* ---------- Beds: small bushes with roses along the benches and the way ---------- */
 
@@ -205,10 +178,10 @@ export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, render
   const vinca: Place[] = [];
   const plant = (x: number, z: number) => {
     vinca.push({ x, y: low - 0.02, z, turn: rand() * 6.3, size: 1 + rand() * 0.6 });
-    for (let k = 0; k < (phone ? 2 : 4); k++) {
+    for (let k = 0; k < (phone ? 1 : 2); k++) {
       const a = rand() * 6.3;
       const to = new THREE.Vector3(Math.cos(a) * 0.5, 0.9, Math.sin(a) * 0.5 + 0.35).normalize();
-      bed.push({ x: x + Math.cos(a) * 0.2, y: low + 0.16 + rand() * 0.24, z: z + Math.sin(a) * 0.2, to, size: 0.1 + rand() * 0.09, color: PETALS[Math.floor(rand() * PETALS.length)] });
+      bed.push({ x: x + Math.cos(a) * 0.2, y: low + 0.16 + rand() * 0.24, z: z + Math.sin(a) * 0.2, to, size: 0.07 + rand() * 0.05, color: PETALS[Math.floor(rand() * PETALS.length)] });
     }
   };
   const PLANTS = phone ? 9 : 17;
@@ -220,30 +193,6 @@ export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, render
     for (let i = 0; i < PLANTS - 3; i++) plant(cx + side * (3.05 + rand() * 0.35), door - 0.6 - (i / (PLANTS - 4)) * (door - cz - 4.6));
   }
   group.add(florist(bed, 5, true));
-
-  /* ---------- White pavilions on the lawn ---------- */
-
-  {
-    const N = 20;
-    const g = new THREE.PlaneGeometry(1, 1, N, N).rotateX(-Math.PI / 2);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const [x, z] = [p.getX(i) * 2, p.getZ(i) * 2];
-      const r = Math.max(Math.abs(x), Math.abs(z)) * 0.55 + Math.hypot(x, z) * 0.4;
-      // Cloth hangs from the mast and is pulled down at the corners.
-      p.setY(i, 1.5 * Math.max(0, 1 - r) ** 1.9 - 0.12 * (1 - Math.abs(x * z)));
-    }
-    g.computeVertexNormals();
-    keep(g);
-    const cloth = lit(new S({ color: "#fff6f3", roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 1, emissive: "#fff0ea", emissiveIntensity: 0.12 }));
-    const pole = keep(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 8));
-    for (let k = 0; k < 5; k++) {
-      const [x, z] = [cx - 22 + k * 4.3, cz - 31];
-      const tent = add(g, cloth, x, low + 2.55, z, false);
-      tent.scale.set(4.3, 1.25, 4.3);
-      for (const s of [-1, 1]) add(pole, cloth, x + s * 2.1, low + 1.2, z + 2.1, false);
-    }
-  }
 
   /* ---------- Tree: a trunk beside the circle and branches over it ---------- */
 
@@ -310,26 +259,9 @@ export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, render
   canopy.visible = false;
   group.add(canopy);
 
-  /* ---------- Petals in the air ---------- */
-
-  const petal = keep(new THREE.CircleGeometry(0.022, 8).scale(1, 1.35, 1));
-  const PETAL = phone ? 26 : 54;
-  const drift = new THREE.InstancedMesh(petal, lit(new S({ color: "#f3b9c6", side: THREE.DoubleSide, roughness: 0.7 })), PETAL);
-  drift.frustumCulled = false;
-  group.add(drift);
-  const flights = Array.from({ length: PETAL }, () => [rand() * 9 - 4.5, rand() * 5, rand() * 6.3 - 5.3, rand() * 6.3, 0.16 + rand() * 0.14]);
-  const o = new THREE.Object3D();
   function update(clock: number, night: number) {
     uDark.value = night;
     uClock.value = clock;
-    flights.forEach(([x, y, z, turn, speed], i) => {
-      const fall = (((y - clock * speed) % 5) + 5) % 5;
-      o.position.set(cx + x + Math.sin(clock * 0.5 + turn) * 0.5, low + fall + 0.02, cz + z + Math.cos(clock * 0.37 + turn) * 0.3);
-      o.rotation.set(clock * 0.9 + turn, turn, clock * 0.6);
-      o.updateMatrix();
-      drift.setMatrixAt(i, o.matrix);
-    });
-    drift.instanceMatrix.needsUpdate = true;
   }
   update(0, dark);
 
@@ -353,7 +285,7 @@ export function createGarden({ x: cx, z: cz, door, low, eye, phone, dark, render
     for (const m of [bark, leaf, granite, strip, lotus]) m.needsUpdate = true;
     for (const t of [view, leaves, trunk]) renderer.initTexture(t);
     canopy.visible = true;
-    const beds = await furnish("vinca", vinca, (raw) => lit(new S({ map: raw.map, normalMap: raw.normalMap, roughness: 0.65, side: THREE.DoubleSide, envMapIntensity: 0.6 })), keep);
+    const beds = await createFurnisher((raw) => lit(new S({ map: raw.map, normalMap: raw.normalMap, roughness: 0.65, side: THREE.DoubleSide, envMapIntensity: 0.6 })), keep)("vinca", vinca);
     beds.traverse((b) => {
       b.castShadow = false;
     });

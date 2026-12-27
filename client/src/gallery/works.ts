@@ -1,6 +1,7 @@
 import { awards, education, experience, pages, papers, projects } from "../data";
-import type { CoverName, Metric } from "../data";
-import type { Ctx } from "../lib/brush";
+import type { CoverName, Metric, Paper } from "../data";
+
+type Ctx = CanvasRenderingContext2D;
 
 /** Something hanging on the wall. */
 export interface Work {
@@ -14,8 +15,8 @@ export interface Work {
   shape: number;
   /** Projects are shown as a hologram of this kind. */
   hologram?: CoverName;
-  /** Her own paintings and plates hang on the art wall of the project room. */
-  art?: "flat" | "round";
+  /** Research is shown as printed sheets: the pages of one paper, or the first pages of several. */
+  papers?: Paper[];
   /** Photos and certificates get a dark frame and a white mount. */
   framed?: boolean;
   /** Draws the picture; the promise settles once it is complete. */
@@ -132,29 +133,11 @@ const paper = (title: string, name: CoverName): Work => {
     note: p.venue,
     text: p.summary,
     link: p.doi ? { label: "Read the paper", href: `https://doi.org/${p.doi}` } : { label: "See all research", href: "/research" },
-    shape: 1.62,
+    shape: 1.2 / 1.56,
+    papers: [p],
     paint: fullPhoto(name),
   };
 };
-const art = (title: string, note: string, text: string, name: string, shape: number): Work => ({
-  title,
-  note,
-  text,
-  link: { label: "About me", href: "/about" },
-  shape,
-  art: shape === 1 ? "round" : "flat",
-  paint: fullPhoto(`art-${name}`),
-});
-/** From left to right along the wall. */
-const paintings = [
-  art("Deity in red and white", "Painted on black", "Fine red, white and blue lines on black paper, with a lotus pattern across the robe.", "deity", 0.835),
-  art("Lord Jagannath", "Painted by Charmi", "The large round eyes of Lord Jagannath, framed in black and maroon, with two red footprints below.", "jagannath", 0.786),
-  art("Song of the flute", "In shades of brown", "Faces around a flute, in washes of a single brown.", "flute", 0.822),
-  art("Lotus pond", "Relief and mirror work", "Raised lotus flowers with cut mirrors on saffron. A border of mirrored diamonds runs around the plate.", "lotus-pond", 1),
-  art("Two peacocks", "Relief and mirror work", "Two peacocks share one fan of feathers, inside rings of mirror tiles and red petals.", "peacocks", 1),
-  art("Palm leaves", "Black on orange", "Black palm leaves in front of a low red sun.", "palm", 0.751),
-  art("Lady with a lotus", "By candlelight", "A lady in red and green behind a pink lotus, photographed between small candles.", "lotus-lady", 0.805),
-];
 const published = papers.filter((p) => p.doi);
 const blurb = (id: string) => pages.find((p) => p.id === id)!.blurb;
 
@@ -162,14 +145,14 @@ export const rooms: Room[] = [
   {
     id: "about",
     heading: "Charmi Padh",
-    carved: ["Created by Charmi Padh", "Painting, in her spare time"],
+    carved: ["Created by Charmi Padh", "Vision, speech and AI safety"],
     lines: ["Machine learning researcher.", "Builds AI that sees, learns and protects."],
     path: "/about",
     works: [
       {
         title: "Charmi",
         note: "Computer engineering, LDRP-ITR",
-        text: "Machine learning researcher in Gandhinagar, India. I work on vision, speech, edge devices and AI safety, and I paint when there is time.",
+        text: "Machine learning researcher in Gandhinagar, India. I work on vision, speech, edge devices and AI safety.",
         link: { label: "About me", href: "/about" },
         shape: 1,
         framed: true,
@@ -191,7 +174,7 @@ export const rooms: Room[] = [
     carved: ["Created by Charmi Padh", "Tested on data it has never seen", "Vision, speech and the edge", "Created by Charmi Padh"],
     lines: [blurb("projects")],
     path: "/projects",
-    works: [...projects.map((p) => ({
+    works: projects.map((p) => ({
       title: p.title,
       note: p.kind,
       text: p.summary,
@@ -200,7 +183,7 @@ export const rooms: Room[] = [
       shape: 1.62,
       hologram: p.cover,
       paint: fullPhoto(p.cover),
-    })), ...paintings],
+    })),
   },
   {
     id: "research",
@@ -213,11 +196,12 @@ export const rooms: Room[] = [
       paper("Deepfake Detection", "face"),
       paper("PharmaADR-AI", "pill"),
       {
-        title: "A model of learning",
-        note: `${published.length} published papers`,
+        title: "Published papers",
+        note: `${published.length} so far, with IEEE and Springer`,
         text: `Published so far: ${published.map((p) => `${p.title} (${p.venue})`).join("; ")}.`,
         link: { label: "See all research", href: "/research" },
-        shape: 1.4,
+        shape: 1.2 / 1.56,
+        papers: published,
         paint: fullPhoto("network"),
       },
     ],
@@ -254,7 +238,7 @@ export const rooms: Room[] = [
   {
     id: "contact",
     heading: "Say hello",
-    carved: ["Colour, chocolate, cupcakes"],
+    carved: ["Created by Charmi Padh"],
     lines: [blurb("contact")],
     path: "/contact",
     works: [
@@ -265,14 +249,6 @@ export const rooms: Room[] = [
         link: { label: "Open my resume", href: "/resume" },
         shape: 0.75,
         paint: resume,
-      },
-      {
-        title: "Dessert",
-        note: "For after work",
-        text: "Painting, chocolate and cupcakes: the other half of the day. If you would like to work together, write to me.",
-        link: { label: "Contact me", href: "/contact" },
-        shape: 1.1,
-        paint: fullPhoto("cupcake"),
       },
     ],
   },
@@ -290,7 +266,7 @@ export interface Stop {
 export const stops: Stop[] = rooms.flatMap((room, r) => {
   const next = rooms[r + 1];
   const on = `To ${next?.heading}`;
-  const ways: Record<string, string[]> = { about: ["To the stairs", "Down the stairs", on], research: ["Behind the books", "Through the passage", on], certificates: ["Around the stage", on], contact: [room.heading] };
+  const ways: Record<string, string[]> = { about: ["To the stairs", "Down the stairs", on], research: ["Behind the books", "Through the passage", on], contact: [room.heading, "Charmi, working outside"] };
   const way = ways[room.id] ?? [on];
   return [{ room: r, number: 0 }, ...room.works.map((work) => ({ room: r, work, number: 0 })), ...way.map((passage) => ({ room: r, number: 0, passage }))];
 });

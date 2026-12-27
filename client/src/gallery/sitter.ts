@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
 /*
- * A 3D portrait figure of Charmi: she sits on a bench and types on her laptop. Units are metres,
+ * A 3D portrait figure of Charmi: she sits on a bench and types on her laptop. In the garden she
+ * also has a cup of coffee beside her, and reaches for it now and then. Units are metres,
  * +z is the way she faces, and the floor is at 0. Cloth uses scanned weaves from public/gallery.
  */
 
@@ -19,6 +20,9 @@ interface Loft {
 }
 
 const TAU = Math.PI * 2;
+/** Where the cup stands on the bench, seen from the figure, and the direction away from her right side. */
+const REST = new THREE.Vector3(-0.37, 0.547, 0.1);
+const SIDE = new THREE.Vector3(-1, 0, 0);
 const near = (x: number, at: number, wide: number) => Math.exp(-(((x - at) / wide) ** 2));
 
 /** A smooth body through a row of rings. Its uv is in metres, so cloth has one scale everywhere. */
@@ -74,20 +78,22 @@ function loft(rings: Ring[], { along = 40, around = 36, from = 0, to = 1, folds 
 
 /* ---------- Head ---------- */
 
-const HEAD = { w: 0.0775, h: 0.108, d: 0.093 };
-const EYE = { x: 0.0318, y: 0.0005, z: 0.0672, r: 0.0122 };
+const HEAD = { w: 0.0705, h: 0.111, d: 0.093 };
+const EYE = { x: 0.0305, y: 0.0005, z: 0.0668, r: 0.013 };
 /** A soft bump in head space, in metres. */
 const lump = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) => Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
 
 /** The line of the mouth at a distance from the middle; the corners rise in a smile. */
-const smile = (m: number) => -0.0622 + 8 * m * m;
+const smile = (m: number) => -0.0555 + 6.5 * m * m;
+/** How far the lips are apart, so that her upper teeth show. */
+const apart = (m: number) => 0.0052 * Math.max(0, 1 - (m / 0.0225) ** 2) ** 0.75;
 /** Height of the hairline, as a direction. */
 const hairline = (x: number) => 0.67 - 0.86 * Math.abs(x) ** 2.5;
 
 /** The surface of the head for a direction. */
 function skull(v: THREE.Vector3) {
   const low = Math.max(0, -v.y);
-  const jaw = 1 - 0.2 * low ** 2.6;
+  const jaw = 1 - 0.13 * low ** 2.6;
   const out = new THREE.Vector3(v.x * HEAD.w * jaw * (1 + 0.06 * near(v.y, -0.3, 0.32)), v.y * HEAD.h, v.z * HEAD.d);
   if (v.z <= 0) {
     out.z *= 1 + 0.06 * Math.max(0, v.y);
@@ -101,26 +107,27 @@ function skull(v: THREE.Vector3) {
   z -= 0.006 * near(y, -0.045, 0.05) * near(m, 0, 0.05);
   // Nose: bridge, tip, wings, and nostrils below.
   z += 0.0065 * lump(x, y, 0, 0.004, 0.0075, 0.017);
-  z += 0.0125 * lump(x, y, 0, -0.016, 0.0085, 0.017);
-  z += 0.0105 * lump(x, y, 0, -0.0285, 0.0098, 0.0085);
-  z += 0.0068 * lump(m, y, 0.0118, -0.0315, 0.0052, 0.006);
-  z -= 0.0045 * lump(m, y, 0.0062, -0.0392, 0.0036, 0.0028);
+  z += 0.0115 * lump(x, y, 0, -0.016, 0.0088, 0.017);
+  z += 0.0102 * lump(x, y, 0, -0.0275, 0.0108, 0.0085);
+  z += 0.0068 * lump(m, y, 0.0128, -0.0305, 0.0054, 0.006);
+  z -= 0.0045 * lump(m, y, 0.0066, -0.038, 0.0036, 0.0026);
   // Brow, eye sockets and the hollow for the eyeballs.
   z += 0.0016 * lump(m, y, 0.03, 0.0175, 0.02, 0.0065);
-  z -= 0.0062 * lump(m, y, 0.0318, 0.0005, 0.0165, 0.0105);
-  z -= 0.009 * lump(m, y, EYE.x, EYE.y, 0.0088, 0.0052);
+  z -= 0.0056 * lump(m, y, EYE.x, 0.0005, 0.0165, 0.0105);
+  z -= 0.009 * lump(m, y, EYE.x, EYE.y, 0.0096, 0.006);
   // Cheeks, and the fold a smile leaves beside them.
-  z += 0.0058 * lump(m, y, 0.038, -0.033, 0.019, 0.016);
+  z += 0.0064 * lump(m, y, 0.037, -0.031, 0.018, 0.016);
   z -= 0.0013 * near(m - 0.0225 - (-0.036 - y) * 0.42, 0, 0.0034) * near(y, -0.047, 0.012);
-  // Lips closed in a smile: groove, upper lip, the line between, lower lip.
+  // Lips in an open smile: groove, upper lip, the teeth a little behind, lower lip.
   const mouth = y - smile(m);
-  const across = THREE.MathUtils.smoothstep(0.031 - m, 0, 0.013);
-  z -= 0.001 * lump(x, y, 0, -0.049, 0.0032, 0.005);
-  z += 0.0036 * near(mouth, 0.0034, 0.0032) * across;
-  z += 0.0044 * near(mouth, -0.0045, 0.0042) * across;
-  z -= 0.0026 * near(mouth, 0, 0.0009) * across;
-  z -= 0.0022 * near(m, 0.0315, 0.003) * near(mouth, 0, 0.004);
-  z -= 0.0026 * lump(x, y, 0, -0.078, 0.02, 0.0042);
+  const across = THREE.MathUtils.smoothstep(0.0275 - m, 0, 0.012);
+  const gap = apart(m);
+  z -= 0.001 * lump(x, y, 0, -0.0445, 0.0032, 0.004);
+  z += 0.0036 * near(mouth, 0.003, 0.0036) * across;
+  z += 0.0044 * near(mouth, -0.0042 - gap, 0.0038) * across;
+  z -= 0.0012 * THREE.MathUtils.smoothstep(-mouth, 0, 0.0016) * (1 - THREE.MathUtils.smoothstep(-mouth, gap - 0.001, gap)) * across;
+  z -= 0.0012 * near(m, 0.027, 0.004) * near(mouth, 0, 0.004);
+  z -= 0.0026 * lump(x, y, 0, -0.0785, 0.02, 0.004);
   z += 0.0052 * lump(x, y, 0, -0.091, 0.0165, 0.0105);
   out.z += z * fade;
   return out;
@@ -133,7 +140,7 @@ function paintSkin(size: number, random: () => number) {
   const c = canvas.getContext("2d")!;
   // Work in metres on the head.
   c.setTransform(size / 2 / HEAD.w, 0, 0, -size / 2 / HEAD.h, size / 2, size / 2);
-  c.fillStyle = "#c38d6b";
+  c.fillStyle = "#cb9673";
   c.fillRect(-1, -1, 2, 2);
   const glow = (x: number, y: number, rx: number, ry: number, rgb: string, alpha: number) => {
     c.save();
@@ -147,14 +154,14 @@ function paintSkin(size: number, random: () => number) {
     c.fillRect(-1, -1, 2, 2);
     c.restore();
   };
-  glow(0, 0.045, 0.06, 0.04, "208 156 122", 0.55);
-  glow(0, -0.012, 0.016, 0.035, "214 160 128", 0.5);
-  glow(0, -0.09, 0.03, 0.02, "202 146 114", 0.5);
+  glow(0, 0.045, 0.06, 0.04, "219 170 138", 0.55);
+  glow(0, -0.012, 0.016, 0.035, "224 174 144", 0.5);
+  glow(0, -0.09, 0.03, 0.02, "210 156 124", 0.5);
   for (const s of [-1, 1]) {
     glow(s * 0.04, -0.03, 0.03, 0.026, "206 112 92", 0.36);
-    glow(s * EYE.x, 0.001, 0.024, 0.017, "128 78 58", 0.36);
+    glow(s * EYE.x, 0.001, 0.024, 0.017, "138 88 66", 0.3);
     glow(s * EYE.x, 0.014, 0.018, 0.007, "150 98 72", 0.4);
-    glow(s * 0.0065, -0.039, 0.0045, 0.0034, "58 24 18", 0.85);
+    glow(s * 0.0068, -0.0378, 0.0042, 0.003, "58 24 18", 0.85);
     glow(s * 0.012, -0.032, 0.008, 0.008, "176 96 76", 0.35);
   }
   glow(0, -0.028, 0.012, 0.01, "190 106 84", 0.35);
@@ -166,7 +173,7 @@ function paintSkin(size: number, random: () => number) {
     c.fillRect((random() * 2 - 1) * HEAD.w, (random() * 2 - 1) * HEAD.h, r, r);
   }
   // Lips.
-  const HALF = 0.0305;
+  const HALF = 0.0262;
   const area = (top: (m: number) => number, bottom: (m: number) => number, color: string) => {
     c.fillStyle = color;
     c.beginPath();
@@ -177,24 +184,41 @@ function paintSkin(size: number, random: () => number) {
   const round = (m: number, power: number) => Math.max(0, 1 - (m / HALF) ** 2) ** power;
   c.filter = `blur(${size / 900}px)`;
   area((m) => 0.0064 * round(m, 0.7) - 0.0011 * near(m, 0, 0.0036), () => 0, "#a9605a");
-  area(() => 0, (m) => -0.0086 * round(m, 0.7), "#b96e66");
+  area((m) => -apart(m), (m) => -apart(m) - 0.0074 * round(m, 0.6), "#bd7068");
+  // Inside the smile: a dark mouth with a row of upper teeth.
+  area(() => 0.0002, (m) => -apart(m), "#3a1614");
+  const tooth = (from: number, to: number, long: number) => {
+    const mid = (from + to) / 2;
+    c.fillStyle = mid > 0.017 ? "#b3a194" : "#ddd3c8";
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(s * from, smile(from) + 0.0004);
+      c.lineTo(s * to, smile(to) + 0.0004);
+      c.lineTo(s * to, smile(to) - Math.min(long, apart(to)) * 0.86);
+      c.quadraticCurveTo(s * mid, smile(mid) - Math.min(long, apart(mid) + 0.0004) * 1.04, s * from, smile(from) - Math.min(long, apart(from)) * 0.9);
+      c.fill();
+    }
+  };
+  area(() => 0.0002, (m) => -apart(m) * 0.72, "#c9beb2");
+  c.filter = `blur(${size / 900}px)`;
+  [0, 0.0045, 0.0082, 0.0121, 0.0156, 0.0188, 0.0215].forEach((x, k, all) => k && tooth(all[k - 1], x + 0.0001, [0, 0.0066, 0.006, 0.0063, 0.0056, 0.005, 0.0044][k]));
   c.filter = "none";
   c.strokeStyle = "rgb(82 32 30 / 0.8)";
-  c.lineWidth = 0.0008;
+  c.lineWidth = 0.0006;
   c.beginPath();
   for (let k = -1.05; k <= 1.051; k += 0.05) c.lineTo(k * HALF, smile(k * HALF));
   c.stroke();
-  glow(0, -0.067, 0.012, 0.0024, "236 170 156", 0.4);
+  glow(0, -0.0665, 0.012, 0.002, "236 170 156", 0.4);
   // Brows, hair by hair.
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 760; i++) {
       const k = random();
-      const x = 0.0125 + k * 0.0365;
-      const thick = 0.0052 * (1 - k) ** 0.5 * (0.55 + 0.45 * Math.min(1, k * 7));
-      const y = 0.0165 + 0.0042 * Math.sin(Math.min(1, k * 1.25) * 1.75) + (random() - 0.5) * thick - (k > 0.75 ? (k - 0.75) * 0.018 : 0);
+      const x = 0.0105 + k * 0.0365;
+      const thick = 0.0066 * (1 - k) ** 0.5 * (0.55 + 0.45 * Math.min(1, k * 7));
+      const y = 0.0162 + 0.0046 * Math.sin(Math.min(1, k * 1.25) * 1.75) + (random() - 0.5) * thick - (k > 0.75 ? (k - 0.75) * 0.018 : 0);
       const lean = 1.15 - k * 1.05;
       const long = 0.0034 + random() * 0.0025;
-      c.strokeStyle = `rgb(24 14 10 / ${0.25 + random() * 0.4})`;
+      c.strokeStyle = `rgb(24 14 10 / ${0.3 + random() * 0.4})`;
       c.lineWidth = 0.00022 + random() * 0.00016;
       c.beginPath();
       c.moveTo(s * x, y);
@@ -224,7 +248,7 @@ function paintSkin(size: number, random: () => number) {
     c.stroke();
   }
   // Two small marks she has.
-  for (const [x, y, r] of [[0.0335, 0.036, 0.00055], [-0.0375, -0.026, 0.0004]]) {
+  for (const [x, y, r] of [[0.0315, 0.036, 0.0005], [0.036, -0.03, 0.0004]]) {
     c.fillStyle = "rgb(72 36 26 / 0.75)";
     c.beginPath();
     c.arc(x, y, r, 0, 7);
@@ -282,7 +306,7 @@ function comb(count: number, random: () => number) {
     const front = random() < 0.45;
     const q = random();
     if (front) {
-      const x = 0.004 + q * 0.86;
+      const x = q * 0.86;
       const y = hairline(x) + spread(0.035);
       root.set(s * x, y, Math.sqrt(Math.max(0.02, 1 - x * x - y * y)));
     } else {
@@ -299,7 +323,7 @@ function comb(count: number, random: () => number) {
       const t = k / 5;
       dir.copy(root).lerp(tuck, t).normalize();
       const p = skull(dir);
-      const puff = 0.0035 + (0.009 + layer * 0.009) * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) * (0.65 + 0.5 * Math.max(0, dir.y));
+      const puff = (front ? 0.004 : 0.0075) + (0.0095 + layer * 0.0105) * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) * (0.65 + 0.5 * Math.max(0, dir.y));
       path.push(p.addScaledVector(dir, puff));
     }
     const forward = s < 0 && random() < 0.8 && back < 0.8;
@@ -313,7 +337,7 @@ function comb(count: number, random: () => number) {
     }
     const curve = new THREE.CatmullRomCurve3(path);
     const wide = 0.0004 + random() * 0.0006;
-    const stray = random() < 0.05 ? 0.006 : 0;
+    const stray = random() < 0.08 ? 0.007 : 0;
     const wave = random() * TAU;
     const shade = 0.5 + random() * 0.9;
     const warm = random() < 0.18 ? 1.5 : 1;
@@ -351,8 +375,8 @@ function comb(count: number, random: () => number) {
 
 export interface Sitter {
   group: THREE.Group;
-  /** Moves her to a time in seconds. `look` is where the visitor is, from -1 (her right) to 1. */
-  pose: (time: number, look: number) => void;
+  /** Moves her to a time in seconds. `look` is where the visitor is, from -1 (her right) to 1. Outside she has coffee. */
+  pose: (time: number, look: number, outside?: boolean) => void;
   dispose: () => void;
 }
 
@@ -394,10 +418,10 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
   const yellow = paint({ color: "#f2c318", roughness: 0.5 });
   const blue = paint({ color: "#1f5fd0", roughness: 0.5 });
   const lace = paint({ color: "#1b1c1f", roughness: 0.8 });
-  const skin = paint({ color: "#c38d6b", roughness: 0.56, sheen: 0.25, sheenColor: new THREE.Color("#e08a68"), sheenRoughness: 0.45 });
+  const skin = paint({ color: "#cb9673", roughness: 0.56, sheen: 0.25, sheenColor: new THREE.Color("#e08a68"), sheenRoughness: 0.45 });
   const nail = paint({ color: "#d49a86", roughness: 0.25, clearcoat: 0.6 });
   const gold = paint({ color: "#d9a850", metalness: 1, roughness: 0.25 });
-  const slate = paint({ color: "#1f262e", roughness: 0.42, specularIntensity: 0.6 });
+  const slate = paint({ color: "#39434e", roughness: 0.36, specularIntensity: 0.6 });
   const metal = paint({ color: "#26282c", metalness: 0.75, roughness: 0.34 });
   const horn = paint({ color: "#0b0d14", roughness: 0.3, clearcoat: 0.5 });
 
@@ -522,9 +546,15 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
 
   /* Arms reach the keyboard; each hand types on its own. */
   const hands: { hand: THREE.Group; tips: THREE.Object3D[] }[] = [];
+  /** Shoulder, elbow and wrist of her right arm while she types. */
+  const joint = [new THREE.Vector3(-0.171, 0.425, 0.005), new THREE.Vector3(-0.23, 0.19, 0.05), new THREE.Vector3(-0.112, 0.146, 0.272)];
+  const bones = [new THREE.Bone(), new THREE.Bone()];
+  bones.forEach((b, i) => {
+    b.position.copy(joint[i]);
+    body.add(b);
+  });
   for (const s of [-1, 1]) {
-    add(
-      body,
+    const sleeve = 
       loft([[s * 0.07, 0.464, 0.004, 0.046, 0.055], [s * 0.128, 0.457, 0.005, 0.05, 0.058], [s * 0.171, 0.425, 0.005, 0.05, 0.057], [s * 0.197, 0.362, 0.006, 0.047, 0.053], [s * 0.219, 0.27, 0.014, 0.043, 0.046], [s * 0.23, 0.19, 0.05, 0.044, 0.045], [s * 0.196, 0.155, 0.14, 0.041, 0.04], [s * 0.145, 0.15, 0.222, 0.036, 0.034], [s * 0.124, 0.15, 0.256, 0.034, 0.032]], {
         along: 150,
         around: 48,
@@ -532,10 +562,28 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
           const elbow = 0.0036 * near(t, 0.57, 0.1) * Math.sin(t * 118 + a * 1.2) * (0.45 + 0.55 * Math.cos(a - s * 0.6));
           return elbow + 0.0014 * near(t, 0.3, 0.12) * Math.sin(t * 60 + a * 2 * s) + 0.0016 * near(t, 0.88, 0.09) * Math.sin(t * 130 + a);
         },
-      }),
-      navy,
-    );
-    for (let i = 0; i < 3; i++) ball(body, horn, s * (0.165 - i * 0.009), 0.143 + 0.002 * i, 0.232 + i * 0.0085, 0.0042, 0.0042, 0.0042);
+      });
+    if (s > 0) add(body, sleeve, navy);
+    else {
+      // Bends at the elbow; the cloth in between follows both parts.
+      const n = sleeve.attributes.position.count;
+      const [which, share] = [new Uint16Array(n * 4), new Float32Array(n * 4)];
+      const [across, p] = [49, sleeve.attributes.position];
+      for (let i = 0; i < n; i++) {
+        const row = i < 151 * across ? Math.floor(i / across) / 150 : p.getZ(i) > 0.1 ? 1 : 0;
+        const k = THREE.MathUtils.smoothstep(row, 0.5, 0.74);
+        which.set([0, 1, 0, 0], i * 4);
+        share.set([1 - k, k, 0, 0], i * 4);
+      }
+      sleeve.setAttribute("skinIndex", new THREE.BufferAttribute(which, 4));
+      sleeve.setAttribute("skinWeight", new THREE.BufferAttribute(share, 4));
+      const arm = new THREE.SkinnedMesh(keep(sleeve), navy);
+      arm.castShadow = arm.receiveShadow = true;
+      arm.frustumCulled = false;
+      body.add(arm);
+      arm.updateMatrixWorld(true);
+      arm.bind(new THREE.Skeleton(bones, bones.map((b) => new THREE.Matrix4().makeTranslation(b.position).invert())), new THREE.Matrix4());
+    }
     const hand = new THREE.Group();
     hand.position.set(s * 0.112, 0.146, 0.272);
     hand.rotation.y = -s * 0.42;
@@ -555,6 +603,23 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
     add(hand, loft([[-s * 0.021, -0.003, 0.004, 0.0105, 0.011], [-s * 0.035, -0.006, 0.026, 0.0092, 0.0095], [-s * 0.04, -0.012, 0.045, 0.0078, 0.0076], [-s * 0.039, -0.015, 0.056, 0.0045, 0.0045]], { along: 22, around: 18 }), skin);
     hands.push({ hand, tips });
   }
+
+  /* A cup of coffee, for the garden. */
+  const cup = new THREE.Group();
+  cup.visible = false;
+  body.add(cup);
+  {
+    const china = paint({ color: "#f6f2ee", roughness: 0.22, clearcoat: 0.8 });
+    const shape = [[0, 0], [0.026, 0], [0.03, 0.004], [0.037, 0.03], [0.0395, 0.088], [0.0382, 0.091], [0.036, 0.087], [0.034, 0.03], [0, 0.008]].map(([x, y]) => new THREE.Vector2(x, y - 0.045));
+    add(cup, new THREE.LatheGeometry(shape, 44), china);
+    add(cup, new THREE.CircleGeometry(0.0352, 32).rotateX(-Math.PI / 2), paint({ color: "#3b1f10", roughness: 0.1 })).position.y = 0.03;
+    const handle = add(cup, new THREE.TorusGeometry(0.022, 0.005, 10, 28, Math.PI), china);
+    handle.position.set(0.036, 0.002, 0);
+    handle.rotation.z = -Math.PI / 2;
+  }
+  const saucer = add(group, new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.072, 0.012], [0.073, 0.015], [0.04, 0.005], [0, 0.005]].map(([x, y]) => new THREE.Vector2(x, y)), 44), paint({ color: "#f6f2ee", roughness: 0.22, clearcoat: 0.8 }));
+  saucer.position.copy(REST).y -= 0.052;
+  saucer.visible = false;
 
   /* Laptop on her lap. */
   const laptop = new THREE.Group();
@@ -593,12 +658,12 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
   }
   ground.computeVertexNormals();
   const complexion = drawing(paintSkin(simple ? 1024 : 2048, random));
-  add(head, ground, paint({ map: complexion, bumpMap: complexion, bumpScale: 0.6, roughness: 0.6, specularIntensity: 0.75, sheen: 0.2, sheenColor: new THREE.Color("#e08a68"), sheenRoughness: 0.45 }));
+  add(head, ground, paint({ map: complexion, bumpMap: complexion, bumpScale: 0.3, roughness: 0.6, specularIntensity: 0.75, sheen: 0.2, sheenColor: new THREE.Color("#e08a68"), sheenRoughness: 0.45 }));
 
   // Eyes: a ball each, and lids that slide over it.
   const eyes: { ball: THREE.Mesh; upper: THREE.Group }[] = [];
   const iris = paint({ map: drawing(paintEye()), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 });
-  const lidSkin = paint({ color: "#9c6a4e", roughness: 0.55, side: THREE.DoubleSide });
+  const lidSkin = paint({ color: "#c48f6e", roughness: 0.55, side: THREE.DoubleSide });
   const lash = paint({ color: "#050303", roughness: 1, specularIntensity: 0 });
   for (const s of [-1, 1]) {
     const socket = new THREE.Group();
@@ -623,7 +688,7 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
       tube(upper, lash, 0.00017, [[x, 0, z], [x * 1.09, -0.0002, z * 1.14], [x * 1.17, 0.0022, z * 1.24]]).castShadow = false;
     }
     const lower = add(socket, new THREE.SphereGeometry(shell * 0.995, 40, 16, 0, TAU, Math.PI / 2, Math.PI / 2), lidSkin);
-    lower.rotation.x = 0.24;
+    lower.rotation.x = 0.17;
     lower.castShadow = false;
     eyes.push({ ball: eyeball, upper });
   }
@@ -631,7 +696,7 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
   for (const s of [-1, 1]) {
     // Ear with a rim and a hollow, and a flower stud.
     const ear = new THREE.Group();
-    ear.position.set(s * 0.0765, -0.012, -0.008);
+    ear.position.set(s * 0.0705, -0.014, -0.006);
     ear.rotation.set(0.12, s * 0.45, -s * 0.12);
     head.add(ear);
     ball(ear, skin, 0, 0, 0, 0.0065, 0.0255, 0.0155);
@@ -655,18 +720,18 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
     const rim = Array.from({ length: 48 }, (_, i): [number, number, number] => {
       const a = (i / 48) * TAU;
       const soft = (n: number) => Math.sign(n) * Math.abs(n) ** 0.8;
-      const x = s * (0.0345 + soft(Math.cos(a)) * 0.0272 * (1 + 0.05 * Math.sin(a)));
-      return [x, soft(Math.sin(a)) * 0.0226, bend(x)];
+      const x = s * (0.0345 + soft(Math.cos(a)) * 0.0268 * (1 + 0.07 * Math.sin(a)));
+      return [x, soft(Math.sin(a)) * 0.0236, bend(x)];
     });
-    tube(glasses, slate, 0.0015, rim, true);
+    tube(glasses, slate, 0.00125, rim, true);
     const pane = add(glasses, new THREE.CircleGeometry(1, 40), lens);
-    pane.scale.set(0.0268, 0.0222, 1);
+    pane.scale.set(0.0264, 0.0232, 1);
     pane.position.set(s * 0.0345, 0, bend(0.0345) - 0.0005);
     pane.rotation.y = s * 0.2;
     pane.castShadow = false;
-    tube(glasses, slate, 0.0015, [[s * 0.0605, 0.0125, bend(0.0605)], [s * 0.0705, 0.013, -0.02], [s * 0.078, 0.011, -0.06], [s * 0.0795, 0.008, -0.105]]);
+    tube(glasses, slate, 0.0015, [[s * 0.0625, 0.0125, bend(0.0625)], [s * 0.0685, 0.013, -0.02], [s * 0.0722, 0.011, -0.06], [s * 0.0735, 0.008, -0.1]]);
   }
-  tube(glasses, slate, 0.0013, [[-0.0082, 0.005, 0], [0, 0.0082, 0.0014], [0.0082, 0.005, 0]]);
+  tube(glasses, slate, 0.0013, [[-0.0074, 0.0065, 0], [0, 0.0088, 0.0014], [0.0074, 0.0065, 0]]);
 
   // Under the strands lies a dark body of hair, so no skin shows through; it also casts the shadow.
   const under = paint({ color: "#070505", roughness: 0.75, side: THREE.DoubleSide });
@@ -677,7 +742,7 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
     const line = hairline(v.x) + 0.035;
     const over = THREE.MathUtils.smoothstep(v.y - line, 0, 0.12);
     const back = THREE.MathUtils.smoothstep(-v.z, 0.05, 0.25) * THREE.MathUtils.smoothstep(v.y, -0.7, -0.5);
-    const p = skull(v).multiplyScalar(0.95 + (0.115 - 0.06 * near(v.x, 0, 0.16)) * Math.max(over, back));
+    const p = skull(v).multiplyScalar(0.95 + (0.112 - 0.022 * near(v.x, 0, 0.12)) * Math.max(over, back));
     hairAt.setXYZ(i, p.x, p.y, p.z);
   }
   cap.computeVertexNormals();
@@ -687,26 +752,104 @@ export function createSitter(simple = false, ready: () => void = () => {}): Sitt
   const strands = add(head, comb(simple ? 3000 : 8500, random), paint({ vertexColors: true, roughness: 0.46, specularIntensity: 0.7, side: THREE.DoubleSide }));
   strands.castShadow = false;
 
-  const pose = (time: number, look: number) => {
+  /* Her right arm: finds the elbow for a place of the wrist, then turns both parts of the sleeve. */
+  const long = [joint[0].distanceTo(joint[1]), joint[1].distanceTo(joint[2])];
+  const frame = (m: THREE.Matrix4, along: THREE.Vector3, normal: THREE.Vector3) => m.makeBasis(along, normal, new THREE.Vector3().crossVectors(along, normal));
+  const dirs = [joint[1].clone().sub(joint[0]).normalize(), joint[2].clone().sub(joint[1]).normalize()];
+  const hinge = new THREE.Vector3().crossVectors(dirs[0], dirs[1]).normalize();
+  const bound = dirs.map((d) => frame(new THREE.Matrix4(), d, hinge).invert());
+  const pole = joint[1].clone().sub(joint[0]).addScaledVector(joint[2].clone().sub(joint[0]).normalize(), -0.1);
+  const [u, w, e1, m1] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Matrix4()];
+  function reach(wrist: THREE.Vector3, out: number) {
+    u.copy(wrist).sub(joint[0]);
+    const d = Math.min(u.length(), long[0] + long[1] - 0.004);
+    u.normalize();
+    const a = (long[0] ** 2 - long[1] ** 2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0, long[0] ** 2 - a * a));
+    w.copy(pole).addScaledVector(SIDE, out).addScaledVector(u, -w.copy(pole).addScaledVector(SIDE, out).dot(u));
+    w.normalize();
+    e1.copy(joint[0]).addScaledVector(u, a).addScaledVector(w, h);
+    const parts = [e1.clone().sub(joint[0]).normalize(), wrist.clone().sub(e1).normalize()];
+    const n = new THREE.Vector3().crossVectors(parts[0], parts[1]).normalize();
+    parts.forEach((p, i) => bones[i].quaternion.setFromRotationMatrix(frame(m1, p, n).multiply(bound[i])));
+    bones[1].position.copy(e1);
+  }
+  /** A hand from the way its fingers point and the way its palm looks. */
+  const grasp = (fingers: THREE.Vector3, palm: THREE.Vector3) => {
+    const y = palm.clone().normalize().negate();
+    const z = fingers.clone().addScaledVector(y, -fingers.dot(y)).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+  };
+  const atRest = grasp(new THREE.Vector3(0.1, -0.42, 0.85), new THREE.Vector3(1, 0, -0.1));
+  const atLips = grasp(new THREE.Vector3(0.42, 0.42, 0.62), new THREE.Vector3(0.9, 0.05, -0.55));
+  const typing = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.42, 0));
+  const HOLD = new THREE.Vector3(0.004, -0.052, 0.056);
+  const LIPS = new THREE.Vector3(0.002, 0.578, 0.198);
+  const [cupAt, wrist, q, inverse] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Matrix4()];
+  /** `go`: from the keyboard to the cup. `lift`: from the bench to the lips. `held`: whether the cup is in her hand. */
+  function drink(go: number, lift: number, tip: number, time: number) {
+    const { hand, tips } = hands[0];
+    body.updateMatrix();
+    inverse.copy(body.matrix).invert();
+    const low = REST.clone().applyMatrix4(inverse);
+    // The way up swings a little outwards, clear of the laptop.
+    cupAt.copy(low).lerp(LIPS, lift);
+    cupAt.z += Math.sin(lift * Math.PI) * 0.09;
+    cupAt.x -= Math.sin(lift * Math.PI) * 0.03;
+    cup.position.copy(cupAt);
+    cup.quaternion.setFromRotationMatrix(inverse.extractRotation(inverse)).slerp(new THREE.Quaternion(), lift);
+    cup.rotateX(-0.62 * tip);
+    q.copy(atRest).slerp(atLips, lift);
+    if (tip) q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.5 * tip));
+    wrist.copy(HOLD).applyQuaternion(q).negate().add(cupAt);
+    hand.position.lerp(wrist, go);
+    hand.position.y += Math.sin(go * Math.PI) * 0.05;
+    hand.quaternion.copy(typing).slerp(q, go);
+    tips.forEach((t, k) => {
+      const type = Math.max(0, Math.sin(time * 9 + k * 2.1)) * 0.24;
+      t.rotation.x = THREE.MathUtils.lerp(type, 0.72 + k * 0.04, THREE.MathUtils.smoothstep(go, 0.55, 1));
+    });
+    reach(hand.position, lift * 0.12);
+  }
+
+  const pose = (time: number, look: number, outside = false) => {
+    cup.visible = saucer.visible = outside;
     // Most of the time she reads the screen; now and then she looks up at the visitor.
+    const { smoothstep, smootherstep } = THREE.MathUtils;
     const cycle = time % 13;
-    const up = THREE.MathUtils.smoothstep(cycle, 7.6, 8.8) * (1 - THREE.MathUtils.smoothstep(cycle, 11.4, 12.5));
+    const beat = time % 19;
+    const between = (a: number, b: number, c: number, d: number) => smootherstep(beat, a, b) * (1 - smootherstep(beat, c, d));
+    // In the garden: she types, takes the cup, drinks, looks up with it, puts it back and goes on.
+    const go = outside ? between(6, 7.3, 15.2, 16.4) : 0;
+    const lift = outside ? between(7.5, 9.1, 10.9, 11.9) * 1 : 0;
+    const warm = outside ? smootherstep(beat, 7.5, 9.1) * (1 - smootherstep(beat, 13.6, 15)) : 0;
+    const tip = outside ? between(9, 9.6, 10.5, 11) : 0;
+    const up = outside ? Math.max(between(11, 12, 14, 15.2), between(1, 1.8, 2.6, 3.4) * 0.6) : smoothstep(cycle, 7.6, 8.8) * (1 - smoothstep(cycle, 11.4, 12.5));
+    const down = go * (1 - warm);
     const breath = Math.sin(time * 1.5);
-    body.rotation.x = 0.06 - up * 0.03 + breath * 0.004;
+    body.rotation.x = 0.06 - up * 0.03 + breath * 0.004 - tip * 0.05;
+    body.rotation.z = down * 0.075;
+    body.rotation.y = -down * 0.12 + up * look * 0.06;
     body.scale.setScalar(1 + breath * 0.0018);
-    head.rotation.set(0.25 - up * 0.27 + Math.sin(time * 0.7) * 0.012, up * look * 0.5 + (1 - up) * Math.sin(time * 0.43) * 0.06, Math.sin(time * 0.31) * 0.02 + up * 0.03);
-    const busy = 1 - up * 0.85;
+    const calm = Math.max(up, warm);
+    head.rotation.set(0.16 - calm * 0.16 - tip * 0.13 + down * 0.05 + Math.sin(time * 0.7) * 0.012, up * look * 0.5 + (1 - calm) * Math.sin(time * 0.43) * 0.06 - down * 0.42 * (1 - up), Math.sin(time * 0.31) * 0.02 + up * 0.03 - down * 0.05);
+    const busy = (1 - up * 0.85) * (1 - go * 0.9);
     hands.forEach(({ hand, tips }, i) => {
-      hand.position.x = (i ? 1 : -1) * 0.112 + Math.sin(time * 1.9 + i * 2) * 0.006 * busy;
+      hand.position.set((i ? 1 : -1) * 0.112 + Math.sin(time * 1.9 + i * 2) * 0.006 * busy, 0.146, 0.272);
       tips.forEach((tip, k) => {
         tip.rotation.x = Math.max(0, Math.sin(time * (9 + i) + k * 2.1 + i)) * 0.24 * busy;
       });
     });
+    if (outside) drink(go, Math.max(lift, warm * 0.72), tip, time);
+    else {
+      hands[0].hand.quaternion.copy(typing);
+      reach(hands[0].hand.position, 0);
+    }
     const open = Math.min(1, Math.abs((time % 3.9) - 0.12) / 0.1);
-    const read = (1 - up) * 0.2;
+    const read = (1 - up) * 0.28;
     eyes.forEach(({ ball: eyeball, upper }, i) => {
       eyeball.rotation.set(0.03 + read, up * look * 0.18 - (i ? 0.13 : -0.13) + (1 - up) * Math.sin(time * 1.1) * 0.07, 0);
-      upper.rotation.x = -(0.2 - read * 0.9) * open + 0.34 * (1 - open);
+      upper.rotation.x = -(0.27 - read * 0.8) * open + 0.34 * (1 - open);
     });
   };
   pose(0, 0);

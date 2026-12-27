@@ -1,6 +1,6 @@
 import type { CoverName } from "../data";
 
-/** The picture of a project. It moves closer on hover; `moving` is the pause button. */
+/** The picture of a project. It moves closer on hover; `moving` is false when the visitor asks for less movement. */
 export default function Cover({ name, moving }: { name: CoverName; moving: boolean }) {
   return (
     <span className="block h-full w-full overflow-hidden">

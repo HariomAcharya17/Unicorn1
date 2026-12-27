@@ -1,11 +1,9 @@
 import Marquee from "../components/Marquee";
 import PageHead from "../components/PageHead";
-import PaintCanvas from "../components/PaintCanvas";
 import Portrait from "../components/Portrait";
 import Reveal from "../components/Reveal";
 import { tools } from "../data";
 
-const PICTURES = ["cupcake"] as const;
 const FOCUS = [
   { title: "Vision", text: "Vehicle detection on Indian roads, and where deepfake detectors fail." },
   { title: "Speech", text: "Catching phone fraud from the voice and the words together." },
@@ -17,7 +15,7 @@ export default function About() {
   return (
     <>
       <PageHead shape="eye" title="About">
-        <p>Machine learning researcher, computer engineering student, and a painter in her spare time.</p>
+        <p>Machine learning researcher and computer engineering student.</p>
       </PageHead>
       <section className="grid gap-6 px-5 md:px-10 lg:grid-cols-[1fr_1.450fr]">
         <Reveal fx="left">
@@ -65,20 +63,6 @@ export default function About() {
           ))}
         </div>
       </section>
-
-      <Reveal fx="brush" className="px-5 pt-16 md:px-10">
-        <section className="panel grid items-center gap-8 p-6 md:grid-cols-[1.200fr_1fr] md:p-10">
-          <div>
-            <h2 className="display text-3xl md:text-4xl">Away from the screen</h2>
-            <p className="mt-4 max-w-[34rem] text-lg leading-relaxed text-muted">
-              I paint, and I rarely say no to chocolate or a good cupcake. This canvas has both: pick a colour and drag to add a few strokes of your own.
-            </p>
-          </div>
-          <div className="mx-auto w-full max-w-[21rem]">
-            <PaintCanvas pictures={PICTURES} />
-          </div>
-        </section>
-      </Reveal>
     </>
   );
 }

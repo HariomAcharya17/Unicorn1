@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pages } from "../data";
 import { pageIdOf, usePath } from "../lib/router";
-import { toggleMotion, toggleNight, useMoving, useNight } from "../lib/settings";
+import { toggleNight, useNight } from "../lib/settings";
 import Link from "./Link";
 
 const icon = { viewBox: "0 0 24 24", className: "size-5", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
@@ -9,8 +9,27 @@ const icon = { viewBox: "0 0 24 24", className: "size-5", fill: "none", stroke: 
 export default function Nav({ onSearch }: { onSearch: () => void }) {
   const [open, setOpen] = useState(false);
   const current = pageIdOf(usePath());
-  const moving = useMoving();
   const night = useNight();
+
+  // The pill lies under the current page and slides to the link under the pointer.
+  const track = useRef<HTMLDivElement>(null);
+  const slide = useCallback((to?: Element | null) => {
+    const el = track.current;
+    const link = to ?? el?.querySelector("[aria-current]");
+    if (!el) return;
+    el.dataset.on = String(link instanceof HTMLElement);
+    if (!(link instanceof HTMLElement)) return;
+    el.style.setProperty("--x", `${link.offsetLeft}px`);
+    el.style.setProperty("--w", `${link.offsetWidth}px`);
+    el.querySelectorAll(".nav-link").forEach((a) => a.toggleAttribute("data-lit", a === link));
+  }, []);
+  useEffect(() => {
+    slide();
+    // Widths change when the font arrives and when the bar appears on wide screens.
+    const watch = new ResizeObserver(() => slide());
+    if (track.current) for (const a of track.current.children) watch.observe(a);
+    return () => watch.disconnect();
+  }, [current, slide]);
 
   const links = pages.map((p) => (
     <Link key={p.id} href={p.path} onClick={() => setOpen(false)} aria-current={current === p.id ? "page" : undefined} className="nav-link">
@@ -19,23 +38,28 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
   ));
 
   return (
-    <header className="sticky top-0 z-40 bg-paper/85 backdrop-blur-md">
+    <header className="site-nav sticky top-0 z-40">
       <nav aria-label="Main" className="flex h-16 items-center gap-1 px-5 md:px-10">
-        <Link href="/" onClick={() => setOpen(false)} className="mr-auto py-2.5 text-[1.0625rem] font-semibold tracking-tight whitespace-nowrap">
+        <Link href="/" onClick={() => setOpen(false)} className="brand mr-auto">
+          <span aria-hidden="true" className="brand-mark">
+            CP
+          </span>
           Charmi Padh
         </Link>
-        <div className="mr-3 hidden items-center gap-6 xl:flex">
+        <div
+          ref={track}
+          className="nav-track mr-3 hidden xl:flex"
+          onPointerOver={(e) => slide((e.target as Element).closest(".nav-link"))}
+          onPointerLeave={() => slide()}
+          onFocus={(e) => slide(e.target)}
+          onBlur={() => slide()}
+        >
           {links}
         </div>
         <button type="button" onClick={onSearch} aria-label="Search the site" title="Search (Ctrl or ⌘ K)" className="icon-btn">
           <svg {...icon}>
             <circle cx="11" cy="11" r="6.500" />
             <path d="M16 16l4.500 4.500" />
-          </svg>
-        </button>
-        <button type="button" onClick={toggleMotion} aria-label={moving ? "Pause movement" : "Play movement"} title={moving ? "Pause movement" : "Play movement"} className="icon-btn">
-          <svg {...icon}>
-            <path d={moving ? "M9 6v12M15 6v12" : "M8 5.500v13l10-6.500z"} />
           </svg>
         </button>
         <button type="button" onClick={toggleNight} aria-label={night ? "Switch to light mode" : "Switch to dark mode"} title={night ? "Light mode" : "Dark mode"} className="icon-btn">
@@ -50,12 +74,13 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
             )}
           </svg>
         </button>
-        <button type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="ml-2 min-h-11 cursor-pointer font-semibold xl:hidden">
+        <button type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="menu-btn xl:hidden">
+          <span aria-hidden="true" />
           {open ? "Close" : "Menu"}
         </button>
       </nav>
       {open && (
-        <div id="menu" className="grid grid-cols-2 gap-x-6 gap-y-1 border-t border-line px-5 py-5 text-lg md:px-10 xl:hidden">
+        <div id="menu" className="nav-sheet xl:hidden">
           {links}
         </div>
       )}

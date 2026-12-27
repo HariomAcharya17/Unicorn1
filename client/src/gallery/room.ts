@@ -4,23 +4,27 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { furnish } from "./furniture";
-import type { Piece, Place } from "./furniture";
-import { PETALS, createFlorist } from "./flowers";
-import type { Bloom } from "./flowers";
-import { ARCH, createGarden } from "./garden";
+import { BACKDROPS, createBooths } from "./booths";
+import { createFlorist } from "./flowers";
+import { createFurnisher } from "./furniture";
+import { BOARD, createGarden } from "./garden";
 import { createMosaics } from "./mosaic";
 import { createHologram } from "./holograms";
 import type { Hologram } from "./holograms";
+import { createKit, createSupplies } from "./office";
+import { SHEET, createManuscript, firstPage, innerPage } from "./papers";
+import type { Manuscript } from "./papers";
+import { createSculpture, createSlats } from "./kinetic";
 import { createSitter } from "./sitter";
+import { createTiles } from "./tiles";
 import { rooms, stops } from "./works";
 import type { Work } from "./works";
 
 /*
  * The walk on the home page, in metres. It starts in an ivory salon, goes down a staircase and then
  * from room to room; the way forward is -z. Every room shows its works in its own way:
- * framed pictures, holograms in a studio lounge, glass easels, stone slabs, a turning stage and a
- * garden. The library is left sideways, through a sliding bookcase.
+ * framed pictures, holograms in front of a scene of their own, printed papers that open like a fan,
+ * marble slabs, certificates that close out of a ribbon of tiles, and a garden. The library is left sideways, through a sliding bookcase.
  *
  * Wall lamps are lights that every surface knows about (see `lit`), so they can be switched one by
  * one without new shaders. Three spotlights and one sun follow the visitor for the shadows.
@@ -44,27 +48,27 @@ const LAMPS = 8;
 /** From the door to the first work, from one to the next, and from the last to the next door. */
 const PLAN = [
   { lead: 0, gap: 0, tail: 0, wide: 0, high: 5 },
-  { lead: 7.4, gap: 3.4, tail: 9.4, wide: 14.4, high: 4.6 },
-  { lead: 7, gap: 3.4, tail: 6, wide: 8.4, high: 5.2 },
+  { lead: 7.4, gap: 3.6, tail: 7.2, wide: 14.4, high: 4.6 },
+  { lead: 7, gap: 3.6, tail: 6, wide: 9.2, high: 5.2 },
   { lead: 12.5, gap: 3.5, tail: 5, wide: 11, high: 6.2 },
-  { lead: 8.4, gap: 0, tail: 8, wide: 13, high: 5.6 },
+  { lead: 7.4, gap: 3.7, tail: 5.6, wide: 11, high: 5.6 },
   { lead: 7, gap: 3, tail: 9, wide: 15, high: 6 },
 ];
 /** Where each room starts and ends. */
 const ENDS: [number, number][] = [];
 PLAN.forEach((p, r) => {
   const start = r === 0 ? 6 : r === 1 ? LANDING : ENDS[r - 1][1];
-  ENDS.push([start, r === 0 ? LANDING : start - p.lead - (rooms[r].works.filter((w) => !w.art).length - 1) * p.gap - p.tail]);
+  ENDS.push([start, r === 0 ? LANDING : start - p.lead - (rooms[r].works.length - 1) * p.gap - p.tail]);
 });
 
 /** Light of each room by day and by night: sky, reflections, spotlights, sun, exposure and bloom. */
 const MOODS: { fill: [number, number]; env: [number, number]; spots: [number, number]; sun: [number, number]; bloom: number; sky: string; ground: string }[] = [
-  { fill: [0.95, 0.42], env: [0.34, 0.2], spots: [9, 26], sun: [1.5, 0], bloom: 0.1, sky: "#fff3e0", ground: "#b08a5c" },
-  { fill: [0.62, 0.4], env: [0.36, 0.25], spots: [0, 0], sun: [0, 0], bloom: 0.26, sky: "#fff0ea", ground: "#6b4a55" },
-  { fill: [0.82, 0.55], env: [0.4, 0.28], spots: [30, 38], sun: [0, 0], bloom: 0.12, sky: "#fff2e4", ground: "#7d6656" },
-  { fill: [0.92, 0.5], env: [0.46, 0.3], spots: [26, 34], sun: [0, 0], bloom: 0.18, sky: "#ffeae2", ground: "#7a5750" },
-  { fill: [0.95, 0.45], env: [0.4, 0.24], spots: [24, 34], sun: [0, 0], bloom: 0.12, sky: "#fff0f2", ground: "#84688a" },
-  { fill: [0.78, 0.45], env: [0.34, 0.2], spots: [5, 24], sun: [2.5, 0], bloom: 0.14, sky: "#eef2ff", ground: "#7c8a5c" },
+  { fill: [0.98, 0.8], env: [0.36, 0.3], spots: [9, 14], sun: [1.5, 0], bloom: 0.08, sky: "#fff8ee", ground: "#c9b193" },
+  { fill: [0.86, 0.74], env: [0.36, 0.32], spots: [62, 62], sun: [0, 0], bloom: 0.07, sky: "#ffffff", ground: "#e9e0d9" },
+  { fill: [0.9, 0.76], env: [0.36, 0.32], spots: [30, 30], sun: [0, 0], bloom: 0.07, sky: "#fffdf8", ground: "#c9bcab" },
+  { fill: [0.9, 0.76], env: [0.38, 0.34], spots: [28, 28], sun: [0, 0], bloom: 0.12, sky: "#fffaf6", ground: "#eadfd8" },
+  { fill: [0.92, 0.78], env: [0.38, 0.34], spots: [22, 22], sun: [0, 0], bloom: 0.08, sky: "#fefcff", ground: "#e4dbe8" },
+  { fill: [0.85, 0.72], env: [0.36, 0.3], spots: [5, 24], sun: [2.5, 0], bloom: 0.1, sky: "#eef2ff", ground: "#7c8a5c" },
 ];
 
 const SANS = '"Geist", system-ui, sans-serif';
@@ -89,8 +93,8 @@ function board(width: number, height: number) {
 }
 /** The bookcase that hides the passage out of the library: its wall, and where it starts and ends. */
 const GATE = { x: AXIS + PLAN[2].wide / 2, from: ENDS[2][1] + 3.3, to: ENDS[2][1] + 0.3, open: 0 };
-/** The turntable with the certificates. */
-const STAGE = { x: EAST, z: ENDS[4][0] - PLAN[4].lead, r: 1.75 };
+/** Dark lettering for pale rooms. */
+const INK = "#2b1d25";
 
 /** Height of the ground under the visitor. */
 const ground = (x: number, z: number) => ((x < AXIS - 1.4 && z > LANDING) || z > STAIRS[0] ? 0 : LOW * clamp((STAIRS[0] - z) / (STAIRS[0] - STAIRS[1]), 0, 1));
@@ -263,9 +267,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
   const walnut = lit(new S({ map: grain, color: "#8a5a3c", roughness: 0.42, envMapIntensity: 0.9 }));
   const lacquer = lit(new S({ color: "#ead9d2", roughness: 0.36, envMapIntensity: 0.8 }));
   const hide = lit(new S({ color: "#3a2620", roughness: 0.55, envMapIntensity: 0.6 }));
-  const iron = lit(new S({ color: "#7d5650", roughness: 0.38, metalness: 0.85, envMapIntensity: 1.1 }));
-  const steel = lit(new S({ color: "#d3b3aa", roughness: 0.28, metalness: 1, envMapIntensity: 1.6 }));
-  const stone = lit(new S({ color: "#4a2f3d", roughness: 0.38, normalMap: plasterNormal, normalScale: new THREE.Vector2(0.25, 0.25), envMapIntensity: 0.9 }));
+  const steel = lit(new S({ color: "#d9cfca", roughness: 0.28, metalness: 1, envMapIntensity: 1.6 }));
   const ivory = lit(new S({ color: "#f1ebe2", roughness: 0.5, envMapIntensity: 0.7 }));
   const glass = keep(new THREE.MeshPhysicalMaterial({ color: "#dfeaf2", transparent: true, opacity: 0.1, roughness: 0.05, envMapIntensity: 0.8, depthWrite: false }));
 
@@ -373,17 +375,11 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     groups[r].add(o);
     return { o, m };
   }
-  /** Soft shade around letters that float in front of a busy room. */
-  const halo = (c: CanvasRenderingContext2D, blur: number) => {
-    c.shadowColor = "rgb(0 0 0 / 0.85)";
-    c.shadowBlur = blur;
-  };
   /** Big lettering with its lines below; 3.5 m wide. */
   function lettering(r: number, twoLines = false, center = false) {
     const room = rooms[r];
     const { canvas: image, c } = board(1024, 700);
     c.fillStyle = "#fff";
-    if (center && r < 5) halo(c, 26);
     c.textAlign = center ? "center" : "left";
     const x = center ? 512 : 10;
     let size = twoLines ? 196 : 178;
@@ -400,12 +396,12 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     return image;
   }
   /** Title and note of a work, and the figure if there is one. */
-  function caption(work: Work, width: number, center = false, withFigure = false) {
+  function caption(work: Work, width: number, center = false, withFigure = false, pane = withFigure) {
     const px = 1400 / width;
     const { canvas: image, c } = board(1400, (withFigure ? 0.74 : 0.56) * px);
     c.fillStyle = "#fff";
-    if (withFigure) {
-      // Holograms carry their text on a dark pane, so it reads in front of furniture and lights.
+    if (pane) {
+      // Text that stands in the room gets a dark pane, so it reads in front of everything.
       c.fillStyle = "rgb(38 18 34 / 0.94)";
       c.beginPath();
       c.roundRect(4, 4, image.width - 8, image.height - 8, 26);
@@ -419,15 +415,18 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     const x = center ? 700 : 0;
     let size = 0.25 * px;
     c.font = `600 ${size}px ${SANS}`;
-    size *= Math.min(1, 1380 / c.measureText(work.title).width);
+    size *= Math.min(1, (pane ? 1270 : 1380) / c.measureText(work.title).width);
     c.font = `600 ${size}px ${SANS}`;
     c.fillText(work.title, x, 0.27 * px);
     c.font = `500 ${0.12 * px}px ${SANS}`;
     // Long notes are set a little smaller, and only then cut at a word.
-    c.font = `500 ${0.12 * px * clamp(1390 / c.measureText(work.note).width, 0.68, 1)}px ${SANS}`;
+    c.font = `500 ${0.12 * px * clamp((pane ? 1290 : 1390) / c.measureText(work.note).width, 0.68, 1)}px ${SANS}`;
     c.fillText(wrap(c, work.note, 1390)[0], x, 0.45 * px);
     c.font = `500 ${0.12 * px}px ${SANS}`;
-    if (withFigure && work.figure) c.fillText(work.figure, x, 0.65 * px, 1390);
+    if (withFigure && work.figure) {
+      c.font = `500 ${0.12 * px * Math.min(1, 1290 / c.measureText(work.figure).width)}px ${SANS}`;
+      c.fillText(work.figure, x, 0.65 * px);
+    }
     return { image, w: width, h: withFigure ? 0.74 : 0.56 };
   }
   const carved: { o: THREE.Mesh; m: THREE.MeshBasicMaterial; y: number; reach: number }[] = [];
@@ -497,7 +496,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     const x = axis(r);
     for (const o of [block(r, m, [x - half, x - w / 2], [b, b + high], [z, z - 0.3]), block(r, m, [x + w / 2, x + half], [b, b + high], [z, z - 0.3]), block(r, m, [x - w / 2, x + w / 2], [b + h, b + high], [z, z - 0.3])]) o.castShadow = false;
     for (const s of [-1, 1]) block(r, gold, [x + s * (w / 2 - 0.02), x + s * (w / 2 + 0.1)], [b, b + h + 0.1], [z + 0.05, z - 0.35]);
-    block(r, gold, [x - w / 2 - 0.1, x + w / 2 + 0.1], [b + h, b + h + 0.12], [z + 0.05, z - 0.35]);
+    block(r, gold, [x - w / 2 - 0.1, x + w / 2 + 0.1], [b + h - 0.015, b + h + 0.12], [z + 0.05, z - 0.35]);
   }
   /** A wall across the way with a double door; `r` is the room in front of it. */
   function doorway(r: number, m: THREE.Material, leaf: THREE.Material, z: number, half: number, high: number, sign: string) {
@@ -586,14 +585,17 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
       map.needsUpdate = true;
       renderer.initTexture(map);
     });
+    return o;
   }
-  const title = (i: number, g: THREE.Group, y: number, z: number, width: number, { center = false, figure = false, color = "#ffffff", x = 0 } = {}) => {
-    const { image, w, h } = caption(stops[i].work!, width, center, figure);
+  const title = (i: number, g: THREE.Group, y: number, z: number, width: number, { center = false, figure = false, pane = false, color = "#ffffff", x = 0 } = {}) => {
+    const work = stops[i].work!;
+    const { image, w, h } = caption(work, width, center, figure && Boolean(work.figure), pane || figure);
     const { o, m } = print(stops[i].room, image, w, h, color);
     g.add(o);
     o.position.set(x, y, z);
     o.userData.stop = i;
     targets.push(o);
+    if (pane || figure) m.color.multiplyScalar(1.3);
     captions[i] = o;
     return m;
   };
@@ -604,6 +606,10 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     return { s, x: axis(r) + s * off, z: ENDS[r][0] - PLAN[r].lead - k * PLAN[r].gap };
   };
 
+  const supplies = createSupplies((m) => lit(m), keep, oak.map, sharp);
+  /** What stands in each room. */
+  const kits = rooms.map(() => createKit(supplies));
+  const daylight = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#fffdf8").multiplyScalar(1.15) }));
   const mosaics = createMosaics((m) => lit(m), keep, sharp);
   const round = keep(new THREE.CircleGeometry(0.5, 96));
 
@@ -649,7 +655,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     block(0, gold, [left, right], [H - 0.46, H - 0.43], [WALL, WALL + 0.07]);
     block(0, gold, [left, right], [H - 0.3, H - 0.27], [WALL, WALL + 0.16]);
     for (const x of [arch[0] - 0.08, arch[1] + 0.08]) block(0, gold, [x - 0.07, x + 0.07], [0, 3.33], [WALL + 0.05, WALL - 0.42]);
-    block(0, gold, [arch[0] - 0.15, arch[1] + 0.15], [3.25, 3.37], [WALL + 0.05, WALL - 0.42]);
+    block(0, gold, [arch[0] - 0.15, arch[1] + 0.15], [3.23, 3.37], [WALL + 0.05, WALL - 0.42]);
 
     // Name, bench and Charmi.
     const name = print(0, lettering(0, true), 3.5, 2.392);
@@ -711,7 +717,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     lotus.rotation.x = -Math.PI / 2;
     lotus.scale.setScalar(2.05);
     lotus.receiveShadow = true;
-    const sign = doorway(0, well, walnut, LANDING, 1.6, 7.2, rooms[1].heading);
+    const sign = doorway(0, well, walnut, LANDING, 1.6, 7.3, rooms[1].heading);
     sign.o.position.set(AXIS, LOW + DOOR.h + 0.42, LANDING + 0.03);
     inks.push({ m: sign.m, r: 0 });
   }
@@ -742,29 +748,45 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     }
     return { wide, high, z0, z1 };
   }
-  /** The room's name, hung above the way on two thin wires. */
-  function hang(r: number, y: number, back: number, color: string) {
-    const { o, m } = print(r, lettering(r, false, true), phone ? 2.7 : 3.5, phone ? 1.845 : 2.392, color);
-    o.position.set(axis(r), LOW + y - 0.75, ENDS[r][0] - back);
-    return m;
+  /** The room's name on an ivory board, hung above the way on two thin wires. */
+  function hang(r: number, y: number, back: number, wide = phone ? 2.5 : 3) {
+    const { canvas: image, c } = board(1240, 460);
+    c.fillStyle = "#faf6f3";
+    c.fillRect(0, 0, 1240, 460);
+    c.fillStyle = INK;
+    c.textAlign = "center";
+    c.letterSpacing = "-6px";
+    c.font = `600 190px ${SANS}`;
+    c.fillText(rooms[r].heading, 620, 236, 1160);
+    c.letterSpacing = "0px";
+    c.font = `500 54px ${SANS}`;
+    const text = rooms[r].lines[0];
+    c.font = `500 ${54 * Math.min(1, 1150 / c.measureText(text).width)}px ${SANS}`;
+    c.fillText(text, 620, 356);
+    const high = (wide * 460) / 1240;
+    const [x, z] = [axis(r), ENDS[r][0] - back];
+    const { o, m } = print(r, image, wide, high, "#f4f0ed");
+    m.map!.colorSpace = THREE.SRGBColorSpace;
+    m.transparent = false;
+    m.depthWrite = true;
+    o.position.set(x, LOW + y, z);
+    block(r, supplies.m.rose, [x - wide / 2 - 0.02, x + wide / 2 + 0.02], [LOW + y - high / 2 - 0.02, LOW + y + high / 2 + 0.02], [z - 0.006, z - 0.04]);
+    if (r < 5) for (const s of [-1, 1]) block(r, steel, [x + s * wide * 0.36 - 0.004, x + s * wide * 0.36 + 0.004], [LOW + y + high / 2, LOW + PLAN[r].high], [z - 0.02, z - 0.028]);
+  }
+  /** Flat lights in the ceiling, as in an office. */
+  function panels(r: number, count: number, w = 1.2, d = 0.6, columns = [-0.25, 0.25]) {
+    const [z0, z1] = ENDS[r];
+    const top = LOW + PLAN[r].high;
+    for (const m of [0, 1])
+      copies(r, cube, m ? daylight : supplies.m.white, count * columns.length, (o, i) => {
+        o.position.set(axis(r) + columns[i % columns.length] * PLAN[r].wide, top - 0.012 - m * 0.008, z0 - ((Math.floor(i / columns.length) + 0.5) / count) * (z0 - z1));
+        o.scale.set(w + (m ? 0 : 0.06), 0.024, d + (m ? 0 : 0.06));
+      });
   }
 
-  /* ---------- Flowers ---------- */
+  /* ---------- Plants, objects and screens ---------- */
 
   const florist = createFlorist((m) => lit(m), keep);
-  /** A full bouquet; (x, y, z) is the rim of its vase. */
-  function bouquet(r: number, x: number, y: number, z: number, wide = 0.2, count = phone ? 14 : 24, first = 0) {
-    const blooms = Array.from({ length: count }, (_, i): Bloom => {
-      // Evenly over a dome.
-      const up = 1 - (i + 0.5) / count * 0.95;
-      const a = i * 2.39996;
-      const flat = Math.sqrt(1 - up * up);
-      const to = new THREE.Vector3(Math.cos(a) * flat, up, Math.sin(a) * flat);
-      return { x: x + to.x * wide, y: y + 0.02 + to.y * wide * 0.85, z: z + to.z * wide, to, size: wide * (0.72 + 0.22 * Math.sin(i * 5.1)), color: PETALS[(first + ((i * 7) % 5)) % PETALS.length] };
-    });
-    groups[r].add(florist(blooms, 2, true));
-  }
-
   /** Sends scans that arrive late to the graphics card, so they do not stop the walk when they come into view. */
   async function prepare(set: THREE.Object3D) {
     set.traverse((o) => {
@@ -778,202 +800,115 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     renderer.setRenderTarget(before);
     await ready;
   }
-  const finish = (raw: THREE.MeshStandardMaterial) =>
-    lit(new S({ map: raw.map, normalMap: raw.normalMap, normalScale: raw.normalScale, roughnessMap: raw.roughnessMap, metalnessMap: raw.metalnessMap, metalness: raw.metalness, roughness: raw.roughness, alphaTest: raw.alphaTest, side: raw.side, envMap: around.texture, envMapIntensity: 0.55 }));
-
-  // Roses on slim pedestals between the pictures of the first hall.
-  {
-    const spots = rooms[0].works.slice(1).map((_, k) => (exhibits[k + 1]!.at.x + exhibits[k + 2]!.at.x) / 2);
-    const z = WALL + 0.5;
-    const pearl = lit(new S({ map: marble("#f1e6e1", "#c9a5a5"), roughness: 0.28, envMapIntensity: 0.7 }));
-    spots.forEach((x, k) => {
-      block(0, pearl, [x - 0.17, x + 0.17], [0.06, 0.5], [z - 0.17, z + 0.17]);
-      block(0, gold, [x - 0.19, x + 0.19], [0, 0.06], [z - 0.19, z + 0.19]);
-      block(0, gold, [x - 0.18, x + 0.18], [0.5, 0.52], [z - 0.18, z + 0.18]);
-      bouquet(0, x, 0.52 + 0.32, z, 0.21, phone ? 16 : 30, k * 2);
-    });
+  const furnish = createFurnisher(
+    (raw) =>
+      raw.transparent
+        ? glass
+        : lit(new S({ map: raw.map, normalMap: raw.normalMap, normalScale: raw.normalScale, roughnessMap: raw.roughnessMap, metalnessMap: raw.metalnessMap, metalness: raw.metalness, roughness: raw.roughness, alphaTest: raw.alphaTest, side: raw.side, envMap: around.texture, envMapIntensity: 0.55 })),
+    keep,
+  );
+  const screens = new Map<string, THREE.MeshBasicMaterial>();
+  /** A picture that is loaded in the background; `share` is the width of its surface divided by the height. */
+  function shown2(file: string, share: number, level: number) {
+    if (screens.has(file)) return screens.get(file)!;
+    const m = keep(new THREE.MeshBasicMaterial({ color: "#2a2c31" }));
+    screens.set(file, m);
     jobs.push(async () => {
-      try {
-        const set = await furnish("vase", spots.map((x) => ({ x, y: 0.52, z, turn: 0 })), finish, keep);
-        await prepare(set);
-        if (alive) groups[0].add(set);
-      } catch {
-        // The flowers stand on their own.
-      }
+      const map = await new THREE.TextureLoader().loadAsync(`/gallery/${file}.jpg`).catch(() => null);
+      if (!map) return;
+      keep(map).colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = sharp;
+      const { width, height } = map.image as HTMLImageElement;
+      const k = width / height / share;
+      map.repeat.set(Math.min(1, 1 / k), Math.min(1, k));
+      map.offset.set((1 - map.repeat.x) / 2, (1 - map.repeat.y) / 2);
+      renderer.initTexture(map);
+      m.map = map;
+      m.color.setScalar(level);
+      m.needsUpdate = true;
     });
+    return m;
   }
 
-  /* ---------- Projects: a studio with lounges along the walls and holograms down the middle ---------- */
-
-  /** Light above each lounge; it goes with the lamps of the room. */
-  const bayLights: Lamp[] = [];
-  const holograms: { h: Hologram; stop: number; grow: number; base: THREE.Group; beam: THREE.MeshBasicMaterial; label: THREE.MeshBasicMaterial }[] = [];
+  // The first hall: flowering plants between the pictures, a low cabinet, and clean air.
   {
-    const concrete = shell("#8d6a70", 1, PLAN[1].wide / 2, LOW, PLAN[1].high);
-    const dark2 = lit(new S({ color: "#4a3440", roughness: 0.7 }));
-    const { wide, high, z0, z1 } = hall(1, concrete, dark2, lit(new S({ map: marble("#8a6b74", "#d9bcb6"), roughness: 0.2, envMap: around.texture, envMapIntensity: 0.03 }), { mirror: shineLow }), 2, lacquer, "#fff1ea");
-    const seam = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#b99cff").multiplyScalar(1.6) }));
-    const white = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff0dc").multiplyScalar(1.5) }));
-    const softbox = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff6ea").multiplyScalar(1.15) }));
-    const long = z0 - z1;
-    // Two unbroken lines of light lead through the room.
-    for (const s of [-1, 1]) {
-      block(1, white, [AXIS + s * (wide / 2 - 0.4), AXIS + s * (wide / 2 - 0.32)], [LOW + high - 0.012, LOW + high], [z0 - 0.6, z1 + 0.4]);
-      block(1, steel, [AXIS + s * 3.02, AXIS + s * 3.04], [LOW, LOW + 0.004], [z0 - 0.4, z1 + 0.3]);
-      // Warm light washes the wall from a cove at its foot.
-      block(1, white, [AXIS + s * (wide / 2), AXIS + s * (wide / 2 - 0.05)], [LOW + 0.05, LOW + 0.075], [z0 - 0.4, z1 + 0.2]);
-    }
-    // A lounge for every bay: walnut wall with a screen, a rug, a soft light above and clear glass between the bays.
-    const bays = rooms[1].works.slice(0, phone ? 4 : 6).map((work, k) => {
-      const { s, z } = slot(1, k, 0);
-      return { s, x: AXIS + s * 5.05, z: z - 3.4, cover: work.hologram! };
+    const kit = kits[0];
+    rooms[0].works.slice(1).forEach((_, k) => {
+      const x = (exhibits[k + 1]!.at.x + exhibits[k + 2]!.at.x) / 2;
+      kit.at(x, 0, WALL + 0.45, 0, () => kit.green("lily", { r: 0.2, h: 0.44, size: 1.9, blooms: 9 }));
     });
-    const { canvas: smudge, c: sc } = board(128, 128);
-    const soft = sc.createRadialGradient(64, 64, 6, 64, 64, 64);
-    soft.addColorStop(0, "rgb(0 0 0 / 0.85)");
-    soft.addColorStop(0.5, "rgb(0 0 0 / 0.5)");
-    soft.addColorStop(1, "rgb(0 0 0 / 0)");
-    sc.fillStyle = soft;
-    sc.fillRect(0, 0, 128, 128);
-    const shade2 = keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(smudge)), transparent: true, depthWrite: false }));
-    const rug = lit(new S({ color: "#d8bfb8", roughness: 1, normalMap: scan("wool-normal"), envMapIntensity: 0.3 }));
-    const rugEdge = lit(new S({ color: "#8e5566", roughness: 1, envMapIntensity: 0.2 }));
-    const VASE = 0.7;
-    const places: Record<Piece, Place[]> = { chair: [], table: [], plant: [], vase: [], tea: [], vinca: [] };
-    const FLOOR = LOW + 0.02;
-    const clear = keep(new S({ color: "#f3dfe4", transparent: true, opacity: 0.045, roughness: 0.05, envMapIntensity: 0.2, depthWrite: false }));
-    const slat = lit(new S({ color: "#d9b6b4", roughness: 0.5, envMapIntensity: 0.7 }));
-    const slatBack = lit(new S({ color: "#a8787f", roughness: 0.7, envMapIntensity: 0.5 }));
-    const SLATS = 34;
-    for (const [k, q] of bays.entries()) {
-      const { s } = q;
-      const edge = AXIS + s * (wide / 2);
-      block(1, rugEdge, [q.x - 1.75, q.x + 1.75], [LOW, LOW + 0.014], [q.z - 1.85, q.z + 1.85]).castShadow = false;
-      block(1, rug, [q.x - 1.69, q.x + 1.69], [LOW, FLOOR], [q.z - 1.79, q.z + 1.79], 0.5).castShadow = false;
-      const put = (piece: Piece, x: number, z: number, turn: number, wide2: number, size = 1) => {
-        places[piece].push({ x: q.x + s * x, y: FLOOR, z: q.z + z, turn, size });
-        const under = mesh(1, plane, shade2, q.x + s * x, FLOOR + 0.003, q.z + z, false);
-        under.rotation.x = -Math.PI / 2;
-        under.scale.set(wide2, wide2, 1);
-      };
-      put("chair", -0.75, -0.95, s * 0.25, 1.7);
-      put("chair", 0.95, -0.35, -s * 0.95, 1.7);
-      put("table", -0.3, 0.72, k * 0.7, 1.9, 0.78);
-      if (!phone) put("plant", 1.35, -1.75, k * 1.9, 1.5, 1.7);
-      // Roses in a white vase, and tea for two.
-      const [tx, tz] = [q.x - s * 0.3, q.z + 0.72];
-      places.vase.push({ x: tx + s * 0.12, y: FLOOR + 0.38, z: tz - 0.12, turn: k, size: VASE });
-      bouquet(1, tx + s * 0.12, FLOOR + 0.38 + 0.225, tz - 0.12, 0.17, phone ? 12 : 20, k);
-      places.tea.push({ x: tx - s * 0.22, y: FLOOR + 0.383, z: tz + 0.08, turn: -s * 0.5, size: 0.9 });
-      // The screen shows the project of this bay.
-      const display = keep(new THREE.MeshBasicMaterial({ color: "#0a0c0f" }));
-      block(1, iron, [edge - s * 0.08, edge - s * 0.13], [LOW + 1.42, LOW + 3.28], [q.z - 1.42, q.z + 1.42]);
-      const screen = mesh(1, plane, display, edge - s * 0.134, LOW + 2.35, q.z, false);
-      screen.rotation.y = (-s * Math.PI) / 2;
-      screen.scale.set(2.76, 1.8, 1);
-      jobs.push(async () => {
-        const map = keep(await new THREE.TextureLoader().loadAsync(`/gallery/works/${q.cover}.jpg`));
-        map.colorSpace = THREE.SRGBColorSpace;
-        map.anisotropy = sharp;
-        // Fill the screen without stretching the picture.
-        const { width, height } = map.image as HTMLImageElement;
-        const share = width / height / (2.76 / 1.8);
-        map.repeat.set(Math.min(1, 1 / share), Math.min(1, share));
-        map.offset.set((1 - map.repeat.x) / 2, (1 - map.repeat.y) / 2);
-        renderer.initTexture(map);
-        display.map = map;
-        display.color.setScalar(0.8);
-        display.needsUpdate = true;
-      });
-      block(1, softbox, [q.x - 0.75, q.x + 0.75], [LOW + high - 0.16, LOW + high - 0.13], [q.z - 1.9, q.z + 1.9]);
-      block(1, iron, [q.x - 0.79, q.x + 0.79], [LOW + high - 0.145, LOW + high - 0.02], [q.z - 1.94, q.z + 1.94]);
-      block(1, slatBack, [edge, edge - s * 0.03], [LOW + 0.12, LOW + 3.5], [q.z - 2.5, q.z + 2.5]);
-      copies(1, cube, slat, SLATS, (o, i) => {
-        o.position.set(edge - s * 0.055, LOW + 1.81, q.z - 2.45 + (i / (SLATS - 1)) * 4.9);
-        o.scale.set(0.05, 3.38, 0.07);
-      });
-      block(1, white, [edge - s * 0.02, edge - s * 0.07], [LOW + 3.52, LOW + 3.545], [q.z - 2.5, q.z + 2.5]);
-      for (const d of [-3.2, 3.2]) {
-        block(1, clear, [edge, AXIS + s * 3.5], [LOW, LOW + 2.7], [q.z + d - 0.01, q.z + d + 0.01]).castShadow = false;
-      }
-      bayLights.push({ at: new THREE.Vector3(q.x - s * 0.4, LOW + 3.3, q.z + 0.9), room: 1, on: true, glow: 1, power: 0.6, tint: new THREE.Color("#fff0dd"), shade: unseen });
-    }
-    jobs.unshift(async () => {
-      await Promise.all(
-        (Object.keys(places) as Piece[]).map(async (piece) => {
-          if (!places[piece].length) return;
-          try {
-            const set = await furnish(piece, places[piece], finish, keep);
-            if (!alive) return;
-            await prepare(set);
-            if (alive) groups[1].add(set);
-          } catch {
-            // The room works without this piece.
-          }
-        }),
-      );
-    });
-    hang(1, 3.35, 5.4, "#fff6ea");
-    rooms[1].carved.forEach((t, k) => {
-      const s = k % 2 ? 1 : -1;
-      carve(1, t, AXIS + s * (wide / 2 - 0.02), LOW + 3.85, bays[k].z, (-s * Math.PI) / 2, "#e0c48c");
-    });
-    for (let k = 0; k < 6; k++) {
-      const s = k % 2 ? 1 : -1;
-      lamp(1, AXIS + s * (wide / 2), LOW + 2.1, z0 - 2 - (Math.floor(k / 2) * (long - 9.4)) / 2 - (k === 0 || k === 1 ? 0 : 0.4), (-s * Math.PI) / 2, { power: 0.5, tint: "#ffcf94" });
-    }
+    kit.at(-2.35, 0, WALL + 0.42, 0, () => kit.green("calathea", { r: 0.19, h: 0.4, size: 1.8, pots: supplies.m.blush }));
+    kit.scan("cabinet", -7.75, 0, WALL + 0.36, 0, 0.8);
+    kit.scan("books", -8.45, 0.545, WALL + 0.36, 0, 1);
+    kit.scan("bust", -7.2, 0.545, WALL + 0.36, 0.3, 0.75);
+    kit.scan("succulent", -7.75, 0.545, WALL + 0.4, 0, 1.1);
+    kit.at(-6.3, 0, WALL + 0.42, 0, () => kit.purifier());
+    kit.scan("clock", -7.2, 2.85, WALL + 0.02, 0, 1.25);
+    for (const z of [0.9, -2]) kit.at(left + 0.35, 0, z, Math.PI / 2, () => kit.planter(1.3, 1));
+    kit.scan("plant", 9, 0, WALL + 0.62, 1, 1.75);
+    kit.scan("plant", 5, 0, WALL + 0.62, 2.4, 1.55);
+    // On the bench beside her.
+    kit.scan("notebook", -4.75, 0.49, -6.34, 0.3, 1);
+    kit.at(-5.1, 0.49, -6.36, 0.5, () => kit.mug(supplies.m.blush));
+  }
 
-    // The art wall: her paintings around the door, and her mirror-work plates in rings of mosaic.
-    {
-      const face = z1 + 0.02;
-      const lotus = mosaics.medallion(phone ? 1024 : 1536, around.texture);
-      const frieze = mosaics.band(wide, 0.34, around.texture);
-      for (const y of [3.86, 0.24]) {
-        for (const [x0, x1] of y > 1 ? [[-wide / 2, wide / 2]] : [[-wide / 2, -1.32], [1.32, wide / 2]]) {
-          const g = keep(new THREE.PlaneGeometry(x1 - x0, 0.34));
-          const uv = g.attributes.uv;
-          for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * (x1 - x0)) / wide);
-          mesh(1, g, frieze, AXIS + (x0 + x1) / 2, LOW + y, face, false).receiveShadow = true;
-          for (const d of [-0.18, 0.18]) block(1, gold, [AXIS + x0, AXIS + x1], [LOW + y + d - 0.01, LOW + y + d + 0.01], [face - 0.02, face + 0.02]);
+  /* ---------- Projects: a bright studio with a scene of its own behind every hologram ---------- */
+
+  const holograms: { h: Hologram; stop: number; grow: number; base: THREE.Group; beam: THREE.MeshBasicMaterial; label: THREE.MeshBasicMaterial }[] = [];
+  const booths = createBooths(supplies);
+  {
+    const paper = shell("#f3eeea", 1, PLAN[1].wide / 2, LOW, PLAN[1].high);
+    const { wide, z0, z1 } = hall(1, paper, supplies.m.white, lit(new S({ ...oak, color: "#f7e3cd", roughness: 0.7, envMap: around.texture, envMapIntensity: 0.03 }), { mirror: shineLow }), 2.8, lacquer, INK);
+    // Each scene has its own quiet wall colour.
+    const tones = ["#e6cbc6", "#d5dccb", "#d9d3e6", "#e2d5c4", "#cfdadd", "#e9d3cf", "#dde2d0", "#dcd2e2"].map((c) => shell(c, 1, PLAN[1].wide / 2, LOW, PLAN[1].high));
+    panels(1, 11, 1.5, 0.7, [-0.3, 0, 0.3]);
+    for (const s of [-1, 1]) block(1, supplies.m.rose, [AXIS + s * 1.02, AXIS + s * 1.03], [LOW, LOW + 0.004], [z0 - 0.4, z1 + 0.3]);
+    const kit = kits[1];
+    const [W, H] = [5.2, 3.3];
+    rooms[1].works.forEach((work, k) => {
+      const { s, z } = slot(1, k, 0);
+      const cover = work.hologram!;
+      const x = AXIS + s * (wide / 2 - W / 2 - 0.02);
+      const back = z - 2.72;
+      // The partition carries a photo, a window or a built wall.
+      block(1, tones[k % tones.length], [x - W / 2, x + W / 2], [LOW, LOW + 3.95], [back, back - 0.16]);
+      block(1, supplies.m.rose, [x - W / 2, x + W / 2], [LOW + 3.95, LOW + 3.97], [back + 0.01, back - 0.17]).castShadow = false;
+      const scene = BACKDROPS[cover];
+      if (scene) {
+        const [low, high] = scene.window ? [0.5, H] : [0.02, H + 0.1];
+        const w = W - (scene.window ? 0.5 : 0.04);
+        const view = mesh(1, plane, shown2(`scenes/${scene.photo}`, w / (high - low), 1.02), x, LOW + (low + high) / 2, back + 0.006, false);
+        view.scale.set(w, high - low, 1);
+        if (scene.window) {
+          const bar = (x0: number, x1: number, y0: number, y1: number, out: number) => block(1, supplies.m.white, [x + x0, x + x1], [LOW + y0, LOW + y1], [back, back + out]);
+          for (const e of [-1, 1]) bar(e * (w / 2) - 0.04, e * (w / 2) + 0.04, low - 0.04, high + 0.04, 0.09);
+          for (const e of [-1, 1]) bar(e * (w / 6) - 0.025, e * (w / 6) + 0.025, low, high, 0.07);
+          bar(-w / 2, w / 2, high - 0.03, high + 0.05, 0.09);
+          bar(-w / 2 - 0.08, w / 2 + 0.08, low - 0.06, low, 0.17);
+          bar(-w / 2, w / 2, high - 0.72, high - 0.68, 0.06);
         }
       }
-      const x = [0, -6.15, -4.5, -2.56, 2.56, 4.5, 6.15];
-      const ring = keep(new THREE.TorusGeometry(0.5, 0.016, 12, 120));
-      let n = 0;
-      rooms[1].works.forEach((work, k) => {
-        if (!work.art) return;
-        const first = n === 0;
-        const flat = work.art === "flat";
-        const h = flat ? 1.5 : 1.42;
-        const w = h * work.shape;
-        const i = indexOf(1, k);
-        const { g, add } = first ? exhibit(i, AXIS - wide / 2 + 0.03, LOW + 1.72, z1 + 2.5, Math.PI / 2, w, h) : exhibit(i, AXIS + x[n], LOW + 1.72, face + 0.01, 0, w, h);
-        n++;
-        if (flat) {
-          picture(i, add, w, h, 0.02, 0.34);
-          add(moulding(w, h, 0.07), n % 2 ? gold : lacquer, 0, 0, 0);
-          title(i, g, h / 2 + 0.33, 0.02, 1.42, { color: "#fff6f0" });
-        } else {
-          add(round, lotus, 0, 0, 0.004, [2.14, 2.14, 1]).castShadow = false;
-          picture(i, add, w, h, 0.035, 0.34, round);
-          add(ring, gold, 0, 0, 0.03, [h + 0.03, h + 0.03, 1.6]);
-          add(ring, gold, 0, 0, 0.01, [2.16, 2.16, 1]);
-          title(i, g, 1.07 + 0.26, 0.02, 1.9, { color: "#fff6f0", center: true });
-        }
-      });
-      // One more lotus on the wall across from the first painting.
-      const across = mesh(1, round, lotus, AXIS + wide / 2 - 0.02, LOW + 1.85, z1 + 2.5, false);
-      across.rotation.y = -Math.PI / 2;
-      across.scale.setScalar(2.1);
-      const rim = mesh(1, ring, gold, AXIS + wide / 2 - 0.02, LOW + 1.85, z1 + 2.5, false);
-      rim.rotation.y = -Math.PI / 2;
-      rim.scale.setScalar(2.12);
-      carve(1, "Painted by Charmi Padh", AXIS, LOW + 4.27, face, 0, "#f0d49a");
-      for (const s of [-1, 1]) {
-        bayLights.push({ at: new THREE.Vector3(AXIS + s * 3.6, LOW + 3.9, z1 + 2.4), room: 1, on: true, glow: 1, power: 0.5, tint: new THREE.Color("#fff1e2"), shade: unseen });
-        block(1, softbox, [AXIS + s * 3.6 - 1.9, AXIS + s * 3.6 + 1.9], [LOW + high - 0.16, LOW + high - 0.13], [z1 + 1.9, z1 + 2.5]);
-        block(1, iron, [AXIS + s * 3.6 - 1.94, AXIS + s * 3.6 + 1.94], [LOW + high - 0.145, LOW + high - 0.02], [z1 + 1.86, z1 + 2.54]);
-      }
+      if (!scene || scene.window) block(1, supplies.m.white, [x - W / 2, x + W / 2], [LOW, LOW + 0.1], [back, back + 0.02]);
+      // A clean line of light washes the scene from above.
+      block(1, supplies.m.white, [x - W / 2, x + W / 2], [LOW + 3.46, LOW + 3.54], [back, back + 0.2]);
+      block(1, daylight, [x - W / 2 + 0.05, x + W / 2 - 0.05], [LOW + 3.445, LOW + 3.46], [back + 0.06, back + 0.17]).castShadow = false;
+      kit.at(x, LOW, back, 0, () => booths.scenes[cover]?.({ kit, s: supplies, side: s, phone, screen: (name) => shown2(`works/${name}`, 1.66, 0.95) }));
+      if (rooms[1].carved[k]) carve(1, rooms[1].carved[k], x + s * 1.1, LOW + 3.74, back + 0.012, 0, "#8a6420");
+    });
+    // The outer walls, and both sides of the doors.
+    for (const s of [-1, 1]) {
+      kit.scan("plant", AXIS + s * 6.3, LOW, z0 - 0.9, s, 1.9);
+      kit.at(AXIS + s * 2.2, LOW, z0 - 0.5, 0, () => kit.purifier());
+      kit.at(AXIS + s * 2.1, LOW, z1 + 0.45, 0, () => kit.green("lily", { r: 0.22, h: 0.46, size: 2, blooms: 9, color: s > 0 ? 0 : 1 }));
+      kit.at(AXIS + s * 4.2, LOW, z1 + 0.3, 0, () => kit.planter(1.8, 1));
+      kit.scan("plant", AXIS + s * 6.4, LOW, z1 + 0.7, s, 1.8);
+      kit.scan("clock", AXIS + s * 4.2, LOW + 2.5, z1 + 0.03, 0, 1.3);
+    }
+    hang(1, 3.02, 6);
+    for (let k = 0; k < 8; k++) {
+      const s = k % 2 ? 1 : -1;
+      const { z } = slot(1, k, 0);
+      lamp(1, AXIS + s * (wide / 2), LOW + 2.35, z - 0.3, (-s * Math.PI) / 2, { power: 0.42, tint: "#fff0dc" });
     }
 
     // Rings on top of the projector, drawn once and shared.
@@ -998,35 +933,34 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     rings.anisotropy = sharp;
     const fade = board(4, 128);
     const g2 = fade.c.createLinearGradient(0, 128, 0, 0);
-    g2.addColorStop(0, "rgb(255 255 255 / 0.55)");
+    g2.addColorStop(0, "rgb(255 255 255 / 0.7)");
     g2.addColorStop(1, "rgb(255 255 255 / 0)");
     fade.c.fillStyle = g2;
     fade.c.fillRect(0, 0, 4, 128);
     const falloff = keep(new THREE.CanvasTexture(fade.canvas));
-    const foot = keep(new THREE.CylinderGeometry(0.42, 0.56, 0.62, 64));
-    const lip = keep(new THREE.TorusGeometry(0.5, 0.016, 8, 72).rotateX(Math.PI / 2));
+    const foot = keep(new THREE.CylinderGeometry(0.42, 0.5, 0.62, 64));
+    const lip = keep(new THREE.TorusGeometry(0.5, 0.012, 8, 72).rotateX(Math.PI / 2));
     const top = keep(new THREE.CylinderGeometry(0.52, 0.5, 0.07, 64));
     const cone = keep(new THREE.CylinderGeometry(0.72, 0.46, 1.2, 64, 1, true));
     rooms[1].works.forEach((work, k) => {
-      if (!work.hologram) return;
       const i = indexOf(1, k);
       const { s, x, z } = slot(1, k, 1.75);
-      const turn = -s * 0.42;
       const base = LOW + 0.72;
-      const { g, add } = exhibit(i, x, base + 0.72, z, turn, 1.5, 1.7);
-      add(foot, iron, 0, -1.13, 0);
-      add(top, steel, 0, -0.76, 0);
-      add(lip, seam, 0, -0.79, 0);
-      const spin = keep(new THREE.MeshBasicMaterial({ map: rings, color: new THREE.Color("#b99cff").multiplyScalar(1.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const { g, add } = exhibit(i, x, base + 0.72, z, -s * 0.42, 1.5, 1.7);
+      add(foot, supplies.m.white, 0, -1.13, 0);
+      add(top, supplies.m.pearl, 0, -0.76, 0);
+      add(lip, supplies.m.rose, 0, -0.79, 0);
+      const spin = keep(new THREE.MeshBasicMaterial({ map: rings, color: "#6a45d8", transparent: true, depthWrite: false }));
       const disc = add(plane, spin, 0, -0.715, 0, [1, 1, 1]);
+      disc.castShadow = false;
       disc.rotation.x = -Math.PI / 2;
       disc.name = "disc";
-      const beam = keep(new THREE.MeshBasicMaterial({ map: falloff, color: "#a07cff", transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const beam = keep(new THREE.MeshBasicMaterial({ map: falloff, color: "#b9a4ff", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
       add(cone, beam, 0, -0.12, 0).castShadow = false;
-      const h = createHologram(work.hologram, base, keep);
+      const h = createHologram(work.hologram!, base, keep);
       h.group.position.y = -0.7;
       g.add(h.group);
-      const label = title(i, g, 1.12, 0, 2.3, { center: true, figure: true, color: "#f8efff" });
+      const label = title(i, g, 1.12, 0, phone ? 1.95 : 2.3, { center: true, figure: true });
       const catcher = new THREE.Mesh(cube, unseen);
       catcher.visible = false;
       catcher.scale.set(1.3, 1.5, 1.1);
@@ -1037,17 +971,18 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     });
   }
   /** Two cool lights that stay with the nearest holograms, so these light the room. */
-  const projector = [0, 1].map((): Lamp => ({ at: new THREE.Vector3(), room: 1, on: true, glow: 0, power: 0.42, tint: new THREE.Color("#b08cff"), shade: unseen }));
+  const projector = [0, 1].map((): Lamp => ({ at: new THREE.Vector3(), room: 1, on: true, glow: 0, power: 0.12, tint: new THREE.Color("#b08cff"), shade: unseen }));
 
   /* ---------- Research: a library ---------- */
 
+  const manuscripts: { sheets: Manuscript; grow: number; at: THREE.Vector3 }[] = [];
   const orrery = new THREE.Group();
   const slider = new THREE.Group();
   {
-    const painted = lit(new S({ color: "#d6c1b3", roughness: 0.55, envMapIntensity: 0.6 }));
-    const rosewood = lit(new S({ map: grain, color: "#5b3a3f", roughness: 0.55, envMapIntensity: 0.5 }));
-    const green = shell("#83987f", 2, PLAN[2].wide / 2, LOW, PLAN[2].high);
-    const { wide, high, z0, z1 } = hall(2, green, rosewood, lit(new S({ ...oak, color: "#e0bfa2", roughness: 0.7, envMap: around.texture, envMapIntensity: 0.015 }), { mirror: shineLow }), 2.8, lacquer, "#fff3da");
+    const painted = lit(new S({ color: "#f0ebe4", roughness: 0.5, envMapIntensity: 0.6 }));
+    const rosewood = lit(new S({ map: oak.map, color: "#fff0dd", roughness: 0.6, envMapIntensity: 0.5 }));
+    const green = shell("#d3ddcd", 2, PLAN[2].wide / 2, LOW, PLAN[2].high);
+    const { wide, high, z0, z1 } = hall(2, green, supplies.m.white, lit(new S({ ...oak, color: "#fff0dd", roughness: 0.7, envMap: around.texture, envMapIntensity: 0.015 }), { mirror: shineLow }), 2.8, lacquer, INK);
     const deep = 0.36;
     const LEVELS = 8;
     let seed = 21;
@@ -1124,7 +1059,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     c.textAlign = "center";
     c.font = `600 104px ${SANS}`;
     c.fillText(rooms[3].heading, 512, 108);
-    const sign = print(2, image, 2.6, 0.38, "#f0dcb0");
+    const sign = print(2, image, 2.6, 0.38, INK);
     sign.o.position.set(GATE.x - 0.02, LOW + 3.72, (GATE.from + GATE.to) / 2);
     sign.o.rotation.y = -Math.PI / 2;
     const wx = [GATE.x, GATE.x + 0.3];
@@ -1134,20 +1069,20 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     for (const z of [GATE.from, GATE.to]) block(2, gold, [GATE.x + 0.02, GATE.x + 0.34], [LOW, LOW + 3.3], [z - 0.035, z + 0.035]);
     {
       const [x0, x1] = [GATE.x + 0.3, EAST + 1.6];
-      const panel = lit(new S({ map: grain, color: "#cfb5a6", roughness: 0.45, envMapIntensity: 0.8 }));
+      const panel = shell("#e8d6cf", 2, 12, LOW, 3.4, GATE.x + 4);
       block(2, panel, [x0 + 0.75, x1], [LOW, LOW + 3.4], [GATE.from, GATE.from + 0.2], 1.6);
       block(2, panel, [x0, EAST - 1.51], [LOW, LOW + 3.4], [z1 + 0.06, z1 + 0.01], 1.6);
       block(2, panel, [x1, x1 + 0.2], [LOW, LOW + 3.4], [GATE.from + 0.2, z1], 1.6);
       block(2, painted, [x0, x1 + 0.2], [LOW + 3.4, LOW + 3.5], [GATE.from + 0.2, z1]);
-      ground2(2, lit(new S({ ...oak, color: "#e0bfa2", roughness: 0.7, envMap: around.texture, envMapIntensity: 0.015 }), { mirror: shineLow }), [GATE.x, x1], [GATE.from, z1], LOW, 2.8);
+      ground2(2, lit(new S({ ...oak, color: "#fff0dd", roughness: 0.7, envMap: around.texture, envMapIntensity: 0.015 }), { mirror: shineLow }), [GATE.x, x1], [GATE.from, z1], LOW, 2.8);
       for (const y of [0.5, 2.9]) block(2, gold, [x0 + 0.75, x1], [LOW + y, LOW + y + 0.02], [GATE.from, GATE.from - 0.012]);
-      const glow = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffce8c").multiplyScalar(2) }));
+      const glow = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff0d8").multiplyScalar(1.2) }));
       for (const z of [GATE.from - 0.02, z1 + 0.08]) block(2, glow, [x0 + 0.8, z > z1 + 1 ? x1 : EAST - 1.5], [LOW + 0.03, LOW + 0.05], [z, z - 0.015]);
       lamp(2, EAST - 3.6, LOW + 2, GATE.from, Math.PI, { power: 0.7, tint: "#ffd3a0" });
       lamp(2, EAST + 1.6, LOW + 2, (GATE.from + z1) / 2, -Math.PI / 2, { power: 0.7, tint: "#ffd3a0" });
     }
     // Runner in the middle and beams above.
-    block(2, lit(new S({ color: "#9a6672", roughness: 0.95, normalMap: scan("wool-normal"), envMapIntensity: 0.2 })), [AXIS - 0.95, AXIS + 0.95], [LOW, LOW + 0.012], [z0 - 1, z1 + 1], 0.5);
+    block(2, lit(new S({ color: "#d9b9b6", roughness: 0.95, normalMap: scan("wool-normal"), envMapIntensity: 0.2 })), [AXIS - 0.95, AXIS + 0.95], [LOW, LOW + 0.012], [z0 - 1, z1 + 1], 0.5);
     for (const s of [-1, 1]) block(2, brass, [AXIS + s * 0.9, AXIS + s * 0.88], [LOW, LOW + 0.014], [z0 - 1, z1 + 1]);
     copies(2, cube, rosewood, bays, (o, i) => {
       o.position.set(AXIS, LOW + high - 0.14, z0 - 0.75 - (i + 0.5) * bay);
@@ -1170,79 +1105,95 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     orrery.add(sun);
     groups[2].add(orrery);
     block(2, brass, [AXIS - 0.01, AXIS + 0.01], [LOW + 4.25, LOW + high], [orrery.position.z - 0.01, orrery.position.z + 0.01]);
-    hang(2, 3.35, 5.2, "#f7e6c0");
-    rooms[2].carved.forEach((t, k) => carve(2, t, AXIS + (k % 2 ? 1 : -1) * (wide / 2 - 0.02), LOW + 3.75, z0 - 5 - k * 5, k % 2 ? -Math.PI / 2 : Math.PI / 2, "#d9b56e"));
-    for (let k = 0; k < 6; k++) lamp(2, side(k % 2 ? 1 : -1) - (k % 2 ? 1 : -1) * (deep / 2 + 0.01), LOW + 2.3, z0 - 0.75 - Math.round(((Math.floor(k / 2) + 0.4) * (bays - 2)) / 3) * bay, k % 2 ? -Math.PI / 2 : Math.PI / 2, { power: 0.5, tint: "#ffb35c" });
+    hang(2, 3.05, 5.2);
+    panels(2, bays, 1.6, 0.5, [-0.24, 0.24]);
+    rooms[2].carved.forEach((t, k) => carve(2, t, AXIS + (k % 2 ? 1 : -1) * (wide / 2 - 0.02), LOW + 3.75, z0 - 5 - k * 5, k % 2 ? -Math.PI / 2 : Math.PI / 2, "#8a6420"));
+    for (let k = 0; k < 6; k++) lamp(2, side(k % 2 ? 1 : -1) - (k % 2 ? 1 : -1) * (deep / 2 + 0.01), LOW + 2.3, z0 - 0.75 - Math.round(((Math.floor(k / 2) + 0.4) * (bays - 2)) / 3) * bay, k % 2 ? -Math.PI / 2 : Math.PI / 2, { power: 0.42, tint: "#ffe6c4" });
 
-    // Papers: lit sheets held between two panes of glass on brass easels.
-    const pane = keep(new THREE.MeshStandardMaterial({ color: "#33272e", transparent: true, opacity: 0.82, roughness: 0.2, envMapIntensity: 0.5 }));
-    const rod = keep(new THREE.CylinderGeometry(0.014, 0.014, 1, 12));
+    // Papers lie on white stands and open into a fan; each has something from its field beside it.
+    const kit = kits[2];
+    const { m: sup } = supplies;
     rooms[2].works.forEach((work, k) => {
       const i = indexOf(2, k);
-      const { s, x, z } = slot(2, k, 1.85);
-      const w = 1.75;
-      const h = w / work.shape;
-      const { g, add } = exhibit(i, x, LOW + 1.62, z, -s * 0.5, w, h);
-      picture(i, add, w, h, 0.004, 0.5);
-      add(cube, pane, 0, h / 2 + 0.28, -0.006, [w + 0.03, 0.5, 0.01]).castShadow = false;
-      add(cube, brass, 0, 0, -0.012, [w + 0.03, h + 0.03, 0.012]);
-      add(cube, glass, 0, 0.13, -0.04, [w + 0.3, h + 0.72, 0.034]).castShadow = false;
-      for (const d of [-1, 1]) {
-        add(rod, brass, d * (w / 2 + 0.17), -0.1, 0, [1, h + 1.5 - 0.1, 1]);
-        add(cube, brass, d * (w / 2 + 0.17), -1.6, 0, [0.05, 0.03, 0.5]);
-      }
-      add(rod, brass, 0, -h / 2 - 0.24, 0, [1, w + 0.34, 1]).rotation.z = Math.PI / 2;
-      title(i, g, h / 2 + 0.25, 0.03, w, { color: "#fff3d8" });
+      const { s, x, z } = slot(2, k, 1.75);
+      const { w, h } = SHEET;
+      const turn = -s * 0.36;
+      const y = 1.72;
+      const { g, add } = exhibit(i, x, LOW + y, z, turn, w, h);
+      const list = work.papers!;
+      const pages = Array.from({ length: Math.min(5, list.length > 1 ? list.length : 5) }, (_, n) => {
+        const { canvas: image, c } = board(phone ? 700 : 1000, phone ? 910 : 1300);
+        c.fillStyle = "#fdfcfa";
+        c.fillRect(0, 0, image.width, image.height);
+        const map = keep(new THREE.CanvasTexture(image));
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = sharp;
+        jobs.push(async () => {
+          c.scale(image.width / 1000, image.width / 1000);
+          await (list.length > 1 ? firstPage(c, list[n]) : n ? innerPage(c, list[0], n + 1) : firstPage(c, list[0]));
+          map.needsUpdate = true;
+          renderer.initTexture(map);
+        });
+        return { map };
+      });
+      const sheets = createManuscript(pages, y - 0.79, (m) => lit(m), keep);
+      g.add(sheets.group);
+      sheets.front.userData.stop = i;
+      targets.push(sheets.front);
+      manuscripts.push({ sheets, grow: 0, at: g.position });
+      add(supplies.box(1.05, 0.035, 0.8, 0.012), sup.oak, 0, 0.762 - y, 0.02);
+      add(supplies.box(0.9, 0.7, 0.62, 0.02), sup.white, 0, 0.39 - y, -0.02);
+      add(supplies.box(0.96, 0.03, 0.68, 0.01), sup.rose, 0, 0.02 - y, -0.02);
+      title(i, g, h / 2 + 0.36, 0.05, 1.7, { center: true, pane: true });
+      // Its companion on a plinth towards the shelves.
+      const [px, pz] = [AXIS + s * 3.42, z + 0.95];
+      kit.at(px, LOW, pz, -s * 0.7, () => {
+        kit.put(kit.block(0.62, 0.86, 0.5, 0.02), sup.white, [0, 0.43, 0]);
+        kit.put(kit.block(0.68, 0.03, 0.56, 0.01), sup.oak, [0, 0.875, 0]);
+        const show = work.papers!.length > 1 ? "books" : work.papers![0].cover;
+        if (show === "atom") {
+          kit.scan("circuit", 0, 0.9, 0.02, 0.3, 1.1);
+        } else if (show === "face") kit.scan("bust", 0, 0.88, 0, 0.25, 1.25);
+        else if (show === "pill") kit.scan("lab", 0, 0.89, 0.02, 0, 1);
+        else {
+          kit.scan("microscope", 0.1, 0.89, 0, 0.5, 1);
+          kit.scan("notebook", -0.18, 0.89, 0.14, 0.4);
+        }
+      });
+      kit.at(AXIS - s * 3.65, LOW, z - 0.4, 0, () => kit.green((["lily", "calathea", "fern", "lily"] as const)[k % 4], { r: 0.2, h: 0.42, size: [1.8, 1.9, 0.8, 1.8][k % 4], color: k % 3, pots: [sup.white, sup.blush, sup.white, sup.sage][k % 4] }));
     });
+    for (const s of [-1, 1]) kit.at(AXIS + s * 1.75, LOW, z0 - 0.5, 0, () => (s > 0 ? kit.purifier() : kit.green("lily", { r: 0.2, h: 0.44, size: 1.9 })));
+    // A reading desk at the end.
+    kit.at(AXIS - 1.4, LOW, z1 + 1.35, 0, () => {
+      kit.desk(1.6);
+      kit.scan("lamp", -0.62, 0.84, -0.12, 0.8, 0.7);
+      kit.scan("books", 0.3, 0.753, -0.12, 0.1);
+      kit.scan("notebook", -0.1, 0.753, 0.12, 0.2);
+      kit.scan("pens", 0.1, 0.753, 0.2, 0.3);
+      kit.at(0.55, 0.753, 0.14, 0.4, () => kit.mug(sup.sage));
+      kit.at(-0.1, 0, 0.8, Math.PI + 0.35, () => kit.chair(sup.sage));
+    });
+    kit.at(EAST + 1.1, LOW, GATE.from - 0.45, 0, () => kit.green("lily", { r: 0.2, h: 0.44, size: 1.9, color: 1 }));
+    kit.at(EAST - 3.2, LOW, z1 + 0.35, 0, () => kit.planter(1.3, 2));
   }
 
-  /* ---------- Experience: stone, steel and a ring of plasma ---------- */
+  /* ---------- Experience: a moving sculpture, and photos on turning slats ---------- */
 
-  const uPlasma = { uTime: { value: 0 } };
+  const sculpture = createSculpture(phone ? 19 : 27, PLAN[3].high - 3.85, (m) => lit(m), keep);
+  const boards: { slats: ReturnType<typeof createSlats>; grow: number; at: THREE.Vector3 }[] = [];
   {
-    const clay = shell("#a87f79", 3, PLAN[3].wide / 2, LOW, PLAN[3].high, EAST);
-    portal(3, clay, ENDS[3][0], PLAN[3].wide / 2, PLAN[3].high, 2.8, 3.1);
-    const { wide, high, z0, z1 } = hall(3, clay, lit(new S({ color: "#5a3b3c", roughness: 0.7 })), lit(new S({ map: marble("#b08a80", "#ecd2c6"), roughness: 0.25, envMap: around.texture, envMapIntensity: 0.03 }), { mirror: shineLow }), 1.8, lacquer, "#fff0e4");
-    const zr = z0 - 9;
-    const yr = LOW + 1.85;
-    const plasma = keep(
-      new THREE.ShaderMaterial({
-        uniforms: uPlasma,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        vertexShader: "varying vec2 vUv; varying vec3 vN; varying vec3 vE; void main() { vUv = uv; vec4 e = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vE = -e.xyz; gl_Position = projectionMatrix * e; }",
-        fragmentShader: /* glsl */ `
-          uniform float uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vE;
-          float wave(vec2 p) { return sin(p.x * 31.4159 + sin(p.y * 12.566 + uTime * 1.7) * 1.4 + uTime * 2.3) * 0.5 + 0.5; }
-          void main() {
-            // Field lines wind around the ring.
-            vec2 p = vec2(vUv.x + vUv.y / 3.0, vUv.y);
-            float a = wave(vec2(p.x * 1.0, p.y)) * 0.5 + wave(vec2(-vUv.x * 2.0 + vUv.y, vUv.y * 2.0)) * 0.35 + pow(wave(p * vec2(4.0, 1.0)), 5.0) * 0.8;
-            float core = pow(abs(dot(normalize(vN), normalize(vE))), 1.4);
-            vec3 c = mix(vec3(0.95, 0.22, 0.42), vec3(1.0, 0.62, 0.28), a) * (0.35 + a) + vec3(0.5, 0.4, 0.9) * (1.0 - core) * 0.4;
-            gl_FragColor = vec4(c * 0.95, (0.2 + 0.5 * core) * (0.35 + 0.65 * a));
-          }`,
-      }),
-    );
-    mesh(3, keep(new THREE.TorusGeometry(1.78, 0.17, 28, 160)), plasma, EAST, yr, zr, false);
-    const thin = mesh(3, keep(new THREE.TorusGeometry(1.78, 0.07, 16, 160)), plasma, EAST, yr, zr, false);
-    thin.name = "core";
-    // Steel vessel behind it and the coils around it.
-    mesh(3, keep(new THREE.TorusGeometry(2.12, 0.07, 16, 120)), steel, EAST, yr, zr + 0.24);
-    mesh(3, keep(new THREE.TorusGeometry(2.12, 0.07, 16, 120)), steel, EAST, yr, zr - 0.24);
-    const COILS = 18;
-    copies(3, keep(new THREE.TorusGeometry(0.33, 0.045, 12, 40)), brass, COILS, (o, i) => {
-      const a = ((i + 0.5) / COILS) * Math.PI * 2;
-      o.position.set(EAST + Math.cos(a) * 1.78, yr + Math.sin(a) * 1.78, zr);
-      o.rotation.set(Math.PI / 2, 0, 0);
-      o.rotation.order = "ZXY";
-      o.rotation.z = a;
-    }, true);
-    for (const s of [-1, 1]) block(3, iron, [EAST + s * 1.95, EAST + s * 2.5], [LOW, LOW + 1.1], [zr + 0.35, zr - 0.35]);
-    // Columns with a slit of warm light.
-    const ember = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff9a52").multiplyScalar(2) }));
+    const clay = shell("#e8cabf", 3, PLAN[3].wide / 2, LOW, PLAN[3].high, EAST);
+    // A little further back than the library's own wall, so the two never share a surface.
+    portal(3, clay, ENDS[3][0] - 0.012, PLAN[3].wide / 2, PLAN[3].high, 2.8, 3.1);
+    const { wide, high, z0, z1 } = hall(3, clay, supplies.m.white, lit(new S({ map: marble("#dcc6bb", "#b08e82"), roughness: 0.25, envMap: around.texture, envMapIntensity: 0.03 }), { mirror: shineLow }), 1.8, lacquer, INK);
+    panels(3, 9, 1.4, 0.6, [-0.3, 0.3]);
+    // The sculpture hangs over the way in; a brass circle in the floor marks its place.
+    const zr = z0 - 7.4;
+    sculpture.group.position.set(EAST, LOW + 3.85, zr);
+    groups[3].add(sculpture.group);
+    for (const r of [2.3, 2.42]) mesh(3, keep(new THREE.RingGeometry(r, r + (r > 2.4 ? 0.012 : 0.035), 128)), supplies.m.rose, EAST, LOW + 0.004, zr, false).rotation.x = -Math.PI / 2;
+    // Columns with a slit of light.
+    const ember = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff3e2").multiplyScalar(1.2) }));
     const n = Math.round((z0 - z1) / 3.4);
     const step = (z0 - z1) / n;
     copies(3, cube, lacquer, n * 2, (o, i) => {
@@ -1253,126 +1204,132 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
       o.position.set(EAST + (i % 2 ? 1 : -1) * (wide / 2 - 0.41), LOW + high / 2, z0 - (Math.floor(i / 2) + 0.5) * step);
       o.scale.set(0.012, high - 0.8, 0.03);
     });
-    hang(3, 3.75, 5.4, "#ffe9d2");
-    rooms[3].carved.forEach((t) => carve(3, t, EAST, LOW + 3.85, z1 + 0.03, 0, "#f0b98a"));
-    for (let k = 0; k < 6; k++) lamp(3, EAST + (k % 2 ? 1 : -1) * (wide / 2), LOW + 2.3, z0 - Math.round(((Math.floor(k / 2) + 0.5) * n) / 3) * step, k % 2 ? -Math.PI / 2 : Math.PI / 2, { power: 0.6, tint: "#ff9d5c" });
+    hang(3, 2.8, 9.1);
+    rooms[3].carved.forEach((t) => carve(3, t, EAST, LOW + 3.85, z1 + 0.03, 0, "#8a6420"));
+    for (let k = 0; k < 6; k++) lamp(3, EAST + (k % 2 ? 1 : -1) * (wide / 2), LOW + 2.3, z0 - Math.round(((Math.floor(k / 2) + 0.5) * n) / 3) * step, k % 2 ? -Math.PI / 2 : Math.PI / 2, { power: 0.42, tint: "#ffe9d0" });
 
-    // Workplaces: a tall slab each, with the photo set into the stone.
+    // Workplaces: a tall slab of pale marble each, with the photo set into the stone.
+    const slab = lit(new S({ map: marble("#f3ece7", "#c9b0a6"), roughness: 0.28, envMapIntensity: 0.6 }));
+    const kit = kits[3];
+    const { m: sup } = supplies;
     rooms[3].works.forEach((work, k) => {
       const i = indexOf(3, k);
       const { s, x, z } = slot(3, k, 2.05);
       const w = 1.95;
       const h = w / work.shape;
       const { g, add } = exhibit(i, x, LOW + 1.68, z, -s * 0.48, w, h);
-      add(cube, stone, 0, -0.09, -0.13, [w + 0.36, 3.18, 0.22]);
-      picture(i, add, w, h, 0.004, work.framed ? 0 : 0.35);
+      add(cube, slab, 0, -0.09, -0.13, [w + 0.36, 3.18, 0.22]);
+      const slats = createSlats(phone ? 11 : 15, w, h, keep);
+      const photo: THREE.Mesh = picture(i, add, 1, 1, -0.018, work.framed ? 0 : 0.35, slats.geometry);
+      photo.material = [photo.material as THREE.Material, supplies.m.blush, supplies.m.rose];
+      boards.push({ slats, grow: 0, at: g.position });
       for (const d of [-1, 1]) {
         add(cube, brass, 0, (d * (h + 0.02)) / 2, -0.005, [w + 0.04, 0.02, 0.035]);
         add(cube, brass, (d * (w + 0.02)) / 2, 0, -0.005, [0.02, h + 0.04, 0.035]);
       }
-      title(i, g, h / 2 + 0.36, 0.004, w, { color: "#fff1e2" });
+      title(i, g, h / 2 + 0.36, 0.004, w, { color: INK });
+      // What the work was about, on a low table beside the slab.
+      kit.at(x + s * 1.75, LOW, z + 0.55, -s * 0.5, () => {
+        kit.put(kit.block(0.8, 0.72, 0.5, 0.02), sup.white, [0, 0.36, 0]);
+        kit.put(kit.block(0.86, 0.03, 0.56, 0.01), sup.oak, [0, 0.735, 0]);
+        if (k === 0) {
+          kit.at(-0.12, 0.75, 0, 0.2, () => kit.monitor(shown2("works/plasma", 1.66, 0.95), 0.5));
+          kit.at(-0.12, 0.75, 0.2, 0.2, () => kit.keyboard(false));
+          kit.scan("succulent", 0.32, 0.75, -0.08, 0, 0.9);
+        } else if (k === 1) {
+          // Refractory bricks and a helmet.
+          const brick = supplies.paint("#c98a63", 0.95);
+          for (let n = 0; n < 9; n++) kit.put(kit.block(0.2, 0.062, 0.1, 0.006), brick, [-0.26 + (n % 3) * 0.105, 0.782 + Math.floor(n / 3) * 0.064, -0.02], { turn: [0, Math.PI / 2 + (kit.rand() - 0.5) * 0.08, 0] });
+          kit.put(kit.shape("helmet", () => new THREE.SphereGeometry(0.13, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.9, 1.05, 1.12)), sup.pistil, [0.24, 0.765, 0]);
+          kit.put(kit.shape("brim", () => new THREE.CylinderGeometry(0.15, 0.155, 0.012, 40).scale(0.9, 1, 1.18)), sup.pistil, [0.24, 0.765, 0.015]);
+          for (const r of [-0.035, 0, 0.035]) kit.put(kit.shape("ridge", () => new THREE.TorusGeometry(0.139, 0.007, 8, 40, Math.PI).rotateY(Math.PI / 2)), sup.pistil, [0.24 + r, 0.763, 0]);
+        } else {
+          kit.scan("microscope", 0.16, 0.75, -0.02, 0.4, 0.95);
+          kit.scan("notebook", -0.24, 0.75, 0.1, 0.35);
+          kit.scan("pens", -0.05, 0.75, 0.18, 0.2);
+        }
+      });
+      kit.at(x - s * 0.1 + s * 3.0, LOW, z - 0.75, 0, () => kit.green((["lily", "calathea", "lily"] as const)[k % 3], { r: 0.2, h: 0.44, size: 1.9, color: (k + 1) % 3, pots: k % 2 ? sup.blush : sup.white }));
     });
-  }
-
-  /* ---------- Certificates: a turning stage with a crystal slab for each ---------- */
-
-  const stageTurn = new THREE.Group();
-  const honours = rooms[4].works.length;
-  /** Which certificate faces the visitor, eased from one to the next. */
-  let shown = 0;
-  /** Turns the stage, and tells the camera where each slab is now. */
-  function turnStage() {
-    const u = clamp(at - indexOf(4, 0), 0, honours - 1);
-    const next = Math.floor(u) + smooth(smooth(u - Math.floor(u)));
-    if (Math.abs(next - shown) > 0.0002) renderer.shadowMap.needsUpdate = true;
-    shown = next;
-    stageTurn.rotation.y = (shown / honours) * Math.PI * 2;
-    for (let k = 0; k < honours; k++) {
-      const e = exhibits[indexOf(4, k)]!;
-      const a = ((shown - k) / honours) * Math.PI * 2;
-      e.facing.set(Math.sin(a), 0, Math.cos(a));
-      e.at.set(STAGE.x + e.facing.x * STAGE.r, LOW + 1.72, STAGE.z + e.facing.z * STAGE.r);
+    for (const s of [-1, 1]) {
+      kit.at(EAST + s * 1.9, LOW, z0 - 0.75, 0, () => (s > 0 ? kit.green("lily", { r: 0.2, h: 0.44, size: 1.9 }) : kit.purifier()));
+      kit.scan("plant", EAST + s * 4.3, LOW, zr + 1.2, s, 1.9);
+      kit.at(EAST + s * 2.7, LOW, z1 + 0.35, 0, () => kit.planter(1.6, s > 0 ? 0 : 1));
+      kit.scan("clock", EAST + s * 2.7, LOW + 2.6, z1 + 0.03, 0, 1.3);
     }
   }
-  {
-    const plum = shell("#95849a", 4, PLAN[4].wide / 2, LOW, PLAN[4].high, EAST);
-    const { wide, high, z0, z1 } = hall(4, plum, lit(new S({ color: "#4b3550", roughness: 0.8, envMapIntensity: 0.4 })), lit(new S({ map: marble("#a58ba8", "#ead6de"), roughness: 0.2, envMap: around.texture, envMapIntensity: 0.03 }), { mirror: shineLow }), 1.8, lacquer, "#fff0d8");
-    const n = Math.round((z0 - z1) / 2);
-    const step = (z0 - z1) / n;
-    // Gilded panels on the walls.
-    copies(4, cube, gold, n * 2 * 4, (o, i) => {
-      const s = i % 2 ? 1 : -1;
-      const k = Math.floor(i / 2) % 4;
-      const z = z0 - (Math.floor(i / 8) + 0.5) * step;
-      const [dz, y, d, h] = [[0, 0.5, step * 0.8, 0.022], [0, 4.7, step * 0.8, 0.022], [-step * 0.4, 2.6, 0.022, 4.2], [step * 0.4, 2.6, 0.022, 4.2]][k];
-      o.position.set(EAST + s * (wide / 2 - 0.012), LOW + y, z + dz);
-      o.scale.set(0.024, h, d);
-    });
-    for (const s of [-1, 1]) block(4, gold, [EAST + s * (wide / 2), EAST + s * (wide / 2 - 0.12)], [LOW + high - 0.3, LOW + high - 0.26], [z0 - 0.3, z1]);
-    hang(4, 5.05, PLAN[4].lead, "#ffedc9");
-    rooms[4].carved.forEach((t, k) => carve(4, t, EAST + (k % 2 ? 1 : -1) * (wide / 2 - 0.02), LOW + 3.6, STAGE.z - step / 2 + 1, k % 2 ? -Math.PI / 2 : Math.PI / 2, "#e2bd78"));
-    for (let k = 0; k < 8; k++) lamp(4, EAST + (k % 2 ? 1 : -1) * (wide / 2), LOW + 2.2, z0 - Math.round(((Math.floor(k / 2) + 0.5) * n) / 4) * step, k % 2 ? -Math.PI / 2 : Math.PI / 2, { power: 0.6 });
 
-    const pearl = lit(new S({ map: marble("#efe3df", "#c79f9f"), roughness: 0.25, envMapIntensity: 0.7 }));
-    // The stage: stone steps with a line of light, a gilded ring above and a lit column in the middle.
-    const glow = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffcf8a").multiplyScalar(1.9) }));
-    const disc = (r: number, y: number, h: number, m: THREE.Material) => mesh(4, keep(new THREE.CylinderGeometry(r, r, h, 120)), m, STAGE.x, LOW + y, STAGE.z);
-    disc(2.75, 0.05, 0.1, pearl);
-    disc(2.62, 0.11, 0.02, glow).castShadow = false;
-    disc(2.6, 0.17, 0.1, pearl);
-    disc(2.62, 0.215, 0.012, gold);
-    for (const [r, y] of [[2.3, 4.95], [2.05, 5.1]]) mesh(4, keep(new THREE.TorusGeometry(r, 0.03, 10, 140).rotateX(Math.PI / 2)), gold, STAGE.x, LOW + y, STAGE.z);
-    mesh(4, keep(new THREE.TorusGeometry(2.18, 0.018, 8, 140).rotateX(Math.PI / 2)), glow, STAGE.x, LOW + 4.95, STAGE.z, false);
-    const FINS = 28;
-    stageTurn.position.set(STAGE.x, 0, STAGE.z);
-    stageTurn.add(
-      copies(4, cube, gold, FINS, (o, i) => {
-        const a = (i / FINS) * Math.PI * 2;
-        o.position.set(Math.sin(a) * 0.52, LOW + 1.85, Math.cos(a) * 0.52);
-        o.rotation.y = a;
-        o.scale.set(0.02, 3.2, 0.1);
-      }),
-    );
-    const column = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.4, 0.4, 3.1, 48)), keep(new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffcb86").multiplyScalar(0.85) })));
-    column.position.y = LOW + 1.8;
-    stageTurn.add(column);
-    groups[4].add(stageTurn);
-    const crystal = keep(new THREE.MeshPhysicalMaterial({ color: "#e9dfe6", transparent: true, opacity: 0.16, roughness: 0.04, envMapIntensity: 1.2, depthWrite: false }));
-    const inlay = lit(new S({ color: "#3a2338", roughness: 0.3, envMapIntensity: 0.7 }));
+  /* ---------- Certificates: each closes out of a ribbon of small tiles ---------- */
+
+  const awards2: { tiles: ReturnType<typeof createTiles>; grow: number; at: THREE.Vector3; label: THREE.MeshBasicMaterial }[] = [];
+  {
+    const lilac = shell("#d8cbe4", 4, PLAN[4].wide / 2, LOW, PLAN[4].high, EAST);
+    const { wide, z0, z1 } = hall(4, lilac, supplies.m.white, lit(new S({ map: marble("#dccfd9", "#a891b0"), roughness: 0.2, envMap: around.texture, envMapIntensity: 0.05 }), { mirror: shineLow }), 1.8, lacquer, INK);
+    panels(4, 9, 1.4, 0.6, [-0.32, 0.32]);
+    hang(4, 3.1, 5.4);
+    rooms[4].carved.forEach((t, k) => carve(4, t, EAST + (k % 2 ? 1 : -1) * (wide / 2 - 0.02), LOW + 3.5, z0 - 8 - k * 5, k % 2 ? -Math.PI / 2 : Math.PI / 2, "#8a6420"));
+    const kit = kits[4];
+    const { m: sup } = supplies;
+    // Upright panels give the long walls a calm rhythm.
+    const n = Math.round((z0 - z1) / 1.9);
+    copies(4, cube, sup.white, n * 2, (o, i) => {
+      o.position.set(EAST + (i % 2 ? 1 : -1) * (wide / 2 - 0.02), LOW + 2.3, z0 - ((Math.floor(i / 2) + 0.5) / n) * (z0 - z1));
+      o.scale.set(0.04, 4.1, 1.5);
+    });
+    const crystal = keep(new THREE.MeshPhysicalMaterial({ color: "#e4dcf2", transparent: true, opacity: 0.22, roughness: 0.04, envMapIntensity: 1.2, depthWrite: false }));
     rooms[4].works.forEach((work, k) => {
       const i = indexOf(4, k);
-      const w = 1.62;
+      const { s, x, z } = slot(4, k, 1.75);
+      const w = 2.05;
       const h = w / work.shape;
-      const a = (-k / honours) * Math.PI * 2;
-      const { g, add } = exhibit(i, Math.sin(a) * STAGE.r, LOW + 1.72, Math.cos(a) * STAGE.r, a, w, h);
-      stageTurn.add(g);
-      add(cube, inlay, 0, 0.02, -0.02, [w + 0.12, 2.1, 0.03]);
-      add(cube, crystal, 0, -0.06, -0.085, [w + 0.3, 2.62, 0.09]).castShadow = false;
-      picture(i, add, w, h, 0.004, 0.22);
+      const { g, add } = exhibit(i, x, LOW + 1.66, z, -s * 0.42, w, h);
+      // A clear slab on a white foot.
+      add(cube, crystal, 0, -0.02, -0.06, [w + 0.34, h + 1.24, 0.05]).castShadow = false;
+      add(supplies.box(w + 0.6, 0.2, 0.5, 0.02), sup.white, 0, -1.55, -0.04);
+      add(cube, sup.rose, 0, -1.445, -0.04, [w + 0.5, 0.012, 0.4]);
       for (const d of [-1, 1]) {
-        add(cube, gold, 0, (d * (h + 0.018)) / 2, 0, [w + 0.036, 0.018, 0.02]);
-        add(cube, gold, (d * (w + 0.018)) / 2, 0, 0, [0.018, h + 0.036, 0.02]);
+        add(cube, sup.rose, 0, (d * (h + 0.02)) / 2, -0.01, [w + 0.04, 0.02, 0.03]);
+        add(cube, sup.rose, (d * (w + 0.02)) / 2, 0, -0.01, [0.02, h + 0.04, 0.03]);
       }
-      add(cube, stone, 0, -1.42, -0.02, [w + 0.4, 0.16, 0.3]);
-      add(cube, glow, 0, -1.335, 0.04, [w + 0.2, 0.012, 0.012]).castShadow = false;
-      title(i, g, h / 2 + 0.27, 0.004, w, { color: "#fff0d2" });
-      const { canvas: image, c } = board(256, 128);
-      c.fillStyle = "#fff";
-      c.textAlign = "center";
-      c.font = `500 74px ${SANS}`;
-      c.fillText(`${k + 1} / ${honours}`, 128, 88);
-      const { o } = print(4, image, 0.42, 0.21, "#d9b274");
-      g.add(o);
-      o.position.set(0, -h / 2 - 0.2, 0.004);
+      const { canvas: image, c } = board(detail, detail / work.shape);
+      c.fillStyle = "#fbfaf7";
+      c.fillRect(0, 0, image.width, image.height);
+      const map = keep(new THREE.CanvasTexture(image));
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = sharp;
+      jobs.push(async () => {
+        await work.paint(c, image.width, image.height);
+        map.needsUpdate = true;
+        renderer.initTexture(map);
+      });
+      const tiles = phone ? createTiles(map, w, h, 26, 18, keep) : createTiles(map, w, h, 44, 31, keep);
+      tiles.mesh.position.z = 0.012;
+      g.add(tiles.mesh);
+      const catcher = new THREE.Mesh(cube, unseen);
+      catcher.visible = false;
+      catcher.scale.set(w, h, 0.1);
+      catcher.userData.stop = i;
+      g.add(catcher);
+      targets.push(catcher);
+      const label = title(i, g, h / 2 + 0.37, 0.02, w, { center: true, pane: true });
+      awards2.push({ tiles, grow: 0, at: g.position, label });
+      kit.at(EAST + s * 4.75, LOW, z - 0.9, 0, () => kit.green((["lily", "calathea", "lily", "fern"] as const)[k % 4], { r: 0.21, h: 0.46, size: [2, 2, 2, 0.85][k % 4], color: k % 3, pots: [sup.white, sup.sage, sup.blush, sup.white][k % 4] }));
+      if (k % 2) kit.at(EAST - s * 4.95, LOW, z, 0, () => kit.purifier());
     });
+    for (const s of [-1, 1]) {
+      kit.scan("plant", EAST + s * 4.6, LOW, z0 - 1.2, s, 1.9);
+      kit.at(EAST + s * 2.7, LOW, z1 + 0.35, 0, () => kit.planter(1.6, s > 0 ? 1 : 0));
+    }
+    for (let k = 0; k < 8; k++) lamp(4, EAST + (k % 2 ? 1 : -1) * (wide / 2 - 0.04), LOW + 2.4, z0 - ((Math.floor(k / 2) + 0.5) / 4) * (z0 - z1), k % 2 ? -Math.PI / 2 : Math.PI / 2, { power: 0.42, tint: "#fff0dd" });
   }
 
   /* ---------- Contact: a garden ---------- */
 
-  const helloInk: THREE.MeshBasicMaterial[] = [];
   /** Middle of the paved circle, and where the walk ends. */
-  const LAWN = { z: ENDS[5][0] - 14.4, end: ENDS[5][0] - 11 };
-  const garden = createGarden({ x: EAST, z: LAWN.z, door: ENDS[5][0] - 0.3, low: LOW, eye: new THREE.Vector3(EAST, LOW + EYE, LAWN.end), phone, dark, renderer, gold, florist, mosaics, lit: (m) => lit(m), keep });
+  const LAWN = { z: ENDS[5][0] - 14.4, end: ENDS[5][0] - 11.6, eye: ENDS[5][0] - 11 };
+  /** Her place on the right bench, as an angle around the circle. */
+  const SEAT = { turn: 0.56, r: 3.5 };
+  const garden = createGarden({ x: EAST, z: LAWN.z, door: ENDS[5][0] - 0.3, low: LOW, eye: new THREE.Vector3(EAST, LOW + EYE, LAWN.eye), phone, dark, renderer, florist, mosaics, lit: (m) => lit(m), keep });
   groups[5].add(garden.group);
   {
     const r = 5;
@@ -1382,16 +1339,26 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     const pavilion = shell("#f4e6e0", r, half, LOW, PLAN[r].high, EAST);
     for (const s of [-1, 1]) block(r, pavilion, [EAST + s * 1.3, EAST + s * half], [LOW, LOW + 4.4], [z0 - 0.3, z0 - 0.6]);
     block(r, pavilion, [EAST - 1.3, EAST + 1.3], [LOW + DOOR.h + 0.12, LOW + 4.4], [z0 - 0.3, z0 - 0.6]);
-    // The greeting hangs in the flower arch, on an ivory board.
-    const back = LAWN.z - ARCH.back + 0.1;
-    const hello = hang(r, phone ? 2.3 : 2.14, z0 - back - 0.05, "#3b1f2c");
-    helloInk.push(hello);
-    const paper = lit(new S({ color: "#fbf3ee", roughness: 0.7, envMapIntensity: 0.5 }));
-    const wideBoard = phone ? 2.5 : 3.1;
-    const tallBoard = phone ? 1 : 1.24;
-    block(r, paper, [EAST - wideBoard / 2, EAST + wideBoard / 2], [LOW + 2 - tallBoard / 2, LOW + 2 + tallBoard / 2], [back, back - 0.04]);
-    block(r, gold, [EAST - wideBoard / 2 - 0.02, EAST + wideBoard / 2 + 0.02], [LOW + 1.98 - tallBoard / 2, LOW + 2.02 + tallBoard / 2], [back - 0.01, back - 0.035]);
-    for (const s of [-1, 1]) block(r, gold, [EAST + s * wideBoard * 0.36 - 0.005, EAST + s * wideBoard * 0.36 + 0.005], [LOW + 2 + tallBoard / 2, LOW + 2.95], [back - 0.015, back - 0.025]);
+    // The greeting stands behind the benches on two slim posts.
+    const back = LAWN.z - BOARD + 0.1;
+    hang(r, 2.1, z0 - back - 0.02, phone ? 2.5 : 3.1);
+    for (const s of [-1, 1]) block(r, supplies.m.rose, [EAST + s * 1.12 - 0.02, EAST + s * 1.12 + 0.02], [LOW, LOW + 2.1], [back - 0.05, back - 0.09]);
+    const kit = kits[5];
+    for (const s of [-1, 1]) {
+      kit.at(EAST + s * 0.95, LOW, back + 0.05, 0, () => kit.planter(1.5, s > 0 ? 1 : 0, supplies.m.pearl));
+      kit.at(EAST + s * 2.2, LOW, z0 - 1.1, 0, () => kit.green("lily", { r: 0.24, h: 0.5, size: 2.1, blooms: 9, color: s > 0 ? 0 : 1 }));
+    }
+    // Her things on the bench.
+    const on = LOW + 0.51;
+    const seat = (turn: number, r2 = SEAT.r): [number, number, number] => [EAST + Math.sin(turn) * r2, on, LAWN.z - Math.cos(turn) * r2];
+    kit.scan("notebook", ...seat(SEAT.turn + 0.16, 3.44), -SEAT.turn + 0.2, 1);
+    kit.at(...seat(SEAT.turn + 0.2, 3.62), -SEAT.turn, () => {
+      // A slim bag for the laptop.
+      kit.put(kit.block(0.36, 0.26, 0.055, 0.025), supplies.m.blush, [0.12, 0.13, -0.02], { turn: [-0.16, 0, 0] });
+      kit.put(kit.loop(0.05, 0.007, Math.PI), supplies.m.rose, [0.12, 0.255, -0.04], { turn: [-0.16, 0, 0] });
+      // Her phone.
+      kit.put(kit.block(0.074, 0.008, 0.152, 0.004), supplies.m.ink, [-0.09, 0.005, 0.14], { turn: [0, 0.3, 0] });
+    });
     rooms[r].carved.forEach((t) => {
       carve(r, t, EAST, LOW + 3.75, z0 - 0.62, Math.PI, "#7d5a22");
     });
@@ -1411,15 +1378,38 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
       const w = h * work.shape;
       const { g: easel, add } = exhibit(i, x, LOW + 1.6, z, -s * 0.48, w, h);
       picture(i, add, w, h, 0.012, 0.12);
-      add(moulding(w, h, 0.07), walnut, 0, 0, 0);
-      add(cube, walnut, 0, -h / 2 - 0.09, 0.04, [w + 0.3, 0.045, 0.12]);
-      for (const d of [-1, 1]) add(leg, walnut, d * (w * 0.32 + 0.08), -0.35, -0.05, [1, 2.5, 1]).rotation.z = d * 0.07;
-      add(leg, walnut, 0, -0.4, -0.38, [1, 2.4, 1]).rotation.x = 0.24;
-      add(cube, stone, 0, h / 2 + 0.4, -0.01, [1.95, 0.52, 0.03]);
-      add(cube, brass, 0, h / 2 + 0.4, -0.014, [1.98, 0.55, 0.024]);
-      title(i, easel, h / 2 + 0.38, 0.012, 1.85, { color: "#fff0d2" });
+      add(moulding(w, h, 0.04), supplies.m.rose, 0, 0, 0);
+      add(cube, steel, 0, -h / 2 - 0.09, 0.04, [w + 0.3, 0.045, 0.12]);
+      for (const d of [-1, 1]) add(leg, steel, d * (w * 0.32 + 0.08), -0.35, -0.05, [1, 2.5, 1]).rotation.z = d * 0.07;
+      add(leg, steel, 0, -0.4, -0.38, [1, 2.4, 1]).rotation.x = 0.24;
+      title(i, easel, h / 2 + 0.38, 0.012, 1.85, { center: true, pane: true });
     });
   }
+
+  // Everything that was placed, room by room.
+  kits.forEach((kit, r) => {
+    groups[r].add(kit.build());
+    trash.push(kit);
+  });
+  jobs.unshift(
+    ...kits.map((kit, r) => async () => {
+      await Promise.all(
+        [...kit.places].map(async ([piece, places]) => {
+          try {
+            const set = await furnish(piece, places);
+            if (!alive) return;
+            await prepare(set);
+            if (!alive) return;
+            groups[r].add(set);
+            renderer.shadowMap.needsUpdate = true;
+          } catch {
+            // The room works without this piece.
+          }
+        }),
+      );
+    }),
+  );
+  trash.push(booths);
 
   /* ---------- Light ---------- */
 
@@ -1465,38 +1455,28 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
         pos.set([5.6, AXIS, AXIS][way], 0, [-3.6, -8.1, -12.6][way]);
         aim.set(AXIS, [0.9, -1.7, LOW + 1.7][way], [-9.5, -14, LANDING - 2][way]);
       }
-    } else if (s.room === 4 && e) {
-      // The visitor stands still here, and the stage turns.
-      pos.set(mid, 0, STAGE.z + STAGE.r + 3.15);
-      aim.set(mid, LOW + 1.82, STAGE.z);
-    } else if (e && s.work?.art) {
-      // In front of each painting, a little towards the middle of the room.
-      pos.copy(e.at).addScaledVector(e.facing, s.work.art === "round" ? 4.7 : 3.5).setY(0);
-      pos.x = lerp(mid, pos.x, 0.86);
-      aim.copy(e.at).setY(LOW + (s.work.art === "round" ? 2.06 : 1.9));
     } else if (e) {
       const side = Math.sign(e.at.x - mid);
-      pos.set(mid + side * (s.room === 1 ? 0.75 : -0.55), 0, e.at.z + [0, 3.4, 3, 3.3, 0, 3.1][s.room]);
-      aim.set(mid + side * [0, 2.15, 1.2, 1.5, 0, 1.2][s.room], LOW + (s.room === 1 ? 1.84 : 1.78), e.at.z - 0.2);
+      pos.set(mid + side * (s.room === 1 ? 0.75 : -0.55), 0, e.at.z + [0, 3.4, 3.35, 3.3, 3.5, 3.1][s.room]);
+      aim.set(mid + side * [0, 2.15, 1.3, 1.5, 1.5, 1.2][s.room], LOW + (s.room === 1 ? 1.7 : 1.78), e.at.z - 0.2);
     } else if (i === stops.length - 1) {
-      // The walk ends in the circle of benches, in front of the flower arch.
+      // The walk ends with Charmi on her bench.
+      pos.set(mid + 1.45, 0, LAWN.z + 0.25);
+      aim.set(mid + 1, LOW + 1.22, LAWN.z - Math.cos(SEAT.turn) * SEAT.r);
+    } else if (s.room === 5 && s.passage) {
       pos.set(mid, 0, LAWN.end);
-      aim.set(mid, LOW + 1.95, LAWN.z - ARCH.back);
+      aim.set(mid + 0.1, LOW + 1.65, LAWN.z - BOARD);
     } else if (s.room === 2 && s.passage) {
       // Turn right, wait for the bookcase, go through the passage and turn left again.
       const z = (GATE.from + GATE.to) / 2;
       pos.set([GATE.x - 6.3, GATE.x - 0.6, EAST - 0.7][way], 0, [z + 0.5, z, z + 0.1][way]);
       aim.set([GATE.x, EAST + 1, EAST + 0.3][way], LOW + [2.15, 1.7, 1.7][way], [z, z - 0.1, z1 - 4][way]);
-    } else if (s.room === 4 && s.passage && !way) {
-      // Around the stage.
-      pos.set(mid + 4.5, 0, STAGE.z - 0.4);
-      aim.set(mid + 0.8, LOW + 1.75, z1);
     } else if (s.passage) {
       pos.set(mid, 0, z1 + 2.7);
       aim.set(mid, LOW + 1.75, z1 - 2);
     } else {
       pos.set(mid, 0, z0 - 0.5);
-      aim.set(mid, LOW + [0, 2.3, 2.3, 2.62, 2.75, 2.3][s.room], z0 - 6);
+      aim.set(mid, LOW + [0, 2.35, 2.3, 2.62, 2.45, 2.0][s.room], z0 - 6);
     }
     return { pos, aim };
   });
@@ -1584,6 +1564,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
       if (e) target.lerp(a.set(e.at.x, e.at.y + 0.2, e.at.z), near * 0.9);
       if (i === 0) target.x = lerp(target.x, -4.4, near);
       if (i === 0) from.x = lerp(from.x, -4.4, near);
+      if (i === END) target.x = lerp(target.x, sitter.group.position.x - 0.1, near);
       if (e && stops[i].room === 0) from.x = lerp(from.x, e.at.x, near * 0.8);
       b.copy(from).sub(target).setY(0).normalize();
       from.addScaledVector(b, 0.75 * near * Number(stops[i].room > 0 && Boolean(e)));
@@ -1645,8 +1626,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
 
     // Lamps: ease each towards its switch, then hand the nearest ones to the shaders.
     near.length = 0;
-    const lights = [...lamps, ...projector, ...bayLights];
-    for (const l of bayLights) l.glow = 0.12 + 0.88 * shares[1];
+    const lights = [...lamps, ...projector];
     for (const l of lights) {
       const to = Number(l.on);
       if (l.shade !== unseen) {
@@ -1674,7 +1654,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
       shares[r] = own.reduce((n, l) => n + l.glow, 0) / own.length;
     });
     const share = shares.reduce((n, s, r) => n + (s * mood[r]) / total, 0);
-    const kept = lerp(lerp(0.62, 0.28, dark), 1, share);
+    const kept = lerp(lerp(0.62, 0.42, dark), 1, share);
 
     fill.intensity = sum((m) => day(m.fill)) * kept;
     fill.color.setRGB(0, 0, 0);
@@ -1696,7 +1676,7 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     bloom.threshold = lerp(2.4, 1, clamp((bloom.strength - 0.12) / 0.24, 0, 1));
     renderer.toneMappingExposure = 0.98;
     sun.intensity = sum((m) => day(m.sun));
-    kind.intensity = 0.7 * mood[0];
+    kind.intensity = 0.7 * mood[0] + 0.55 * mood[5];
     const outside = here === 5;
     const [sx, sz] = outside ? [EAST, LAWN.z] : [-1.5, -5];
     if (sun.target.position.z !== sz) {
@@ -1712,12 +1692,20 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
     for (let k = start; k < start + n; k++) {
       const beam = beams[((k % n) + n) % n];
       const e = exhibits[k];
-      if (beam.stop !== k || stops[k]?.room === 4) {
-        if (beam.stop !== k) changed = true;
+      if (beam.stop !== k) {
+        changed = true;
         beam.stop = k;
         if (e) {
           beam.light.position.copy(e.at).addScaledVector(e.facing, 1.9).setY(e.at.y + 2.55);
           beam.light.target.position.copy(e.at);
+          beam.light.angle = 0.52;
+          if (stops[k].room === 1) {
+            // Wide, over the whole scene behind the hologram.
+            const side = Math.sign(e.at.x - AXIS);
+            beam.light.position.set(AXIS + side * 3.3, LOW + 4.4, e.at.z + 1.5);
+            beam.light.target.position.set(AXIS + side * 4.7, LOW + 0.4, e.at.z - 1.3);
+            beam.light.angle = 0.98;
+          }
           beam.light.target.updateMatrixWorld();
         }
       }
@@ -1730,9 +1718,20 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
 
   /** Everything that moves by itself. */
   function live() {
-    if (here === 0 && from.z > WALL - 1) {
-      const side = Math.atan2(from.x + 4, from.z + 6.35);
-      sitter.pose(clock, clamp(side + eyes.x * 0.5, -1, 1));
+    const outside = groups[5].visible;
+    if (outside !== (sitter.group.parent === groups[5])) {
+      // She waits in the garden too: the first hall is far behind by then.
+      groups[outside ? 5 : 0].add(sitter.group);
+      if (outside) sitter.group.position.set(EAST + Math.sin(SEAT.turn) * SEAT.r, LOW + 0.02, LAWN.z - Math.cos(SEAT.turn) * SEAT.r);
+      else sitter.group.position.set(-4, 0, -6.35);
+      sitter.group.rotation.y = outside ? -SEAT.turn : 0;
+      const [lx, ly, lz] = outside ? [0.3, 1.5, 1] : [0.25, 1.4, 0.85];
+      kind.position.set(lx, ly, lz).applyAxisAngle(sitter.group.up, sitter.group.rotation.y).add(sitter.group.position);
+    }
+    if (outside ? from.z < LAWN.z + 9 : here === 0 && from.z > WALL - 1) {
+      a.copy(from).sub(sitter.group.position);
+      const side = Math.atan2(a.x, a.z) - sitter.group.rotation.y;
+      sitter.pose(clock, clamp(side + eyes.x * 0.5, -1, 1), outside);
       renderer.shadowMap.needsUpdate = true;
     }
     if (groups[1].visible) {
@@ -1745,8 +1744,8 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
         p.h.update(clock * 0.7, p.grow);
         p.h.group.rotation.y = Math.sin(clock * 0.25 + p.stop) * 0.35 + eyes.x * 0.9;
         p.h.group.scale.setScalar(p.stop === glowing ? 1.05 : 1);
-        p.beam.opacity = 0.2 * p.grow;
-        p.label.opacity = smoothstep(p.grow, 0.35, 0.9);
+        p.beam.opacity = 0.28 * p.grow;
+        p.label.opacity = smoothstep(p.grow, 0.35, 0.9) * (1 - smoothstep(d, 5.4, 6.4));
         p.base.getObjectByName("disc")!.rotation.z = clock * 0.25;
         if (d < first) {
           second = first;
@@ -1762,8 +1761,32 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
         }
       }
     }
+    if (groups[1].visible) booths.update(clock);
+    if (groups[2].visible)
+      for (const p of manuscripts) {
+        const want = smoothstep(from.z - p.at.z, 0.2, 1.4) * (1 - smoothstep(from.z - p.at.z, 5.6, 8.2));
+        p.grow = still ? Number(want > 0.2) : damp(p.grow, want, want > p.grow ? 1.5 : 3, frameTime);
+        p.sheets.update(p.grow, clock);
+      }
+    if (groups[4].visible)
+      for (const p of awards2) {
+        const ahead = from.z - p.at.z;
+        const want = Number(ahead > 0.9 && ahead < 6.2);
+        p.grow = still ? Number(ahead > 0.2 && ahead < 9) : clamp(p.grow + (want ? 0.62 : -0.75) * frameTime, 0, 1);
+        p.tiles.update(clock, p.grow, lerp(0.75, 1, shares[4]));
+        p.label.opacity = smoothstep(p.grow, 0.4, 0.85);
+      }
     if (groups[2].visible) orrery.children.forEach((o, k) => (o.rotation.z = clock * (0.32 - k * 0.07)));
-    uPlasma.uTime.value = clock;
+    if (groups[3].visible) {
+      const { position } = sculpture.group;
+      sculpture.update(clock, from.x - position.x, from.z - position.z);
+      for (const p of boards) {
+        const ahead = from.z - p.at.z;
+        const want = Number(ahead > -1 && ahead < 5.2);
+        p.grow = still ? 1 : clamp(p.grow + (want ? 0.42 : -0.6) * frameTime, 0, 1);
+        p.slats.turn(p.grow);
+      }
+    }
     if (groups[5].visible) garden.update(clock, dark);
   }
 
@@ -1918,14 +1941,12 @@ export function createRoom(canvas: HTMLCanvasElement, night: boolean, moving: bo
         dark = damp(dark, Number(wantDark), 3, dt);
       }
       dirty--;
-      turnStage();
       pose();
       follow(dt);
       live();
       // Ink on pale walls turns light when the room gets dark.
       const bright = smoothstep(shares[0] * 0.75 + (1 - dark) * 0.7, 0.3, 0.55);
       for (const { m } of inks) m.color.set("#f6e7cb").lerp(tone.set("#17120f"), bright);
-      helloInk[0].color.set("#3b1f2c");
       for (const { o, m, y, reach } of carved) {
         const seen = (1 - smoothstep(o.position.distanceTo(from), reach, reach + 3)) * (1 - close);
         m.opacity = seen * 0.85;

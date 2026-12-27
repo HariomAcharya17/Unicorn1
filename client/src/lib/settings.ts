@@ -8,13 +8,6 @@ const subscribe = (fn: () => void) => {
   };
 };
 
-function read(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null; // Storage can be blocked.
-  }
-}
 function save(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
@@ -23,18 +16,16 @@ function save(key: string, value: string) {
   }
 }
 
-const saved = read("motion");
 const root = document.documentElement;
-let moving = saved ? saved === "on" : !matchMedia("(prefers-reduced-motion: reduce)").matches;
-root.dataset.motion = moving ? "on" : "off";
-
-export const isMoving = () => moving;
-export function toggleMotion() {
-  moving = !moving;
-  root.dataset.motion = moving ? "on" : "off";
-  save("motion", moving ? "on" : "off");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const showMotion = () => {
+  root.dataset.motion = calm.matches ? "off" : "on";
   listeners.forEach((fn) => fn());
-}
+};
+showMotion();
+calm.addEventListener("change", showMotion);
+
+export const isMoving = () => !calm.matches;
 export const isNight = () => root.dataset.time === "night";
 export function toggleNight() {
   root.dataset.time = isNight() ? "day" : "night";
@@ -42,6 +33,6 @@ export function toggleNight() {
   listeners.forEach((fn) => fn());
 }
 
-/** False when the visitor pauses movement, or asks for less of it in their system settings. */
+/** False when the visitor asks for less movement in their system settings. */
 export const useMoving = () => useSyncExternalStore(subscribe, isMoving);
 export const useNight = () => useSyncExternalStore(subscribe, isNight);

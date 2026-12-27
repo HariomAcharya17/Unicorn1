@@ -31,7 +31,7 @@ export default function Experience() {
 
   return (
     <>
-      <PageHead shape="plasma" title="Experience">
+      <PageHead shape="stairs" title="Experience">
         <p>From gasifier data at Reliance to reinforcement learning at the Institute for Plasma Research.</p>
       </PageHead>
       <ol ref={list} className="line px-5 md:px-10">

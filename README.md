@@ -25,25 +25,27 @@ Personal portfolio site. React 19 + TypeScript + Vite 7, styled with Tailwind CS
         ├── App.tsx             # picks the page for the address
         ├── data.ts             # all site content
         ├── index.css           # colours, layout and scroll effects
-        ├── lib/                # router, settings (dark mode, pause), canvas helpers
-        ├── components/         # Nav, Footer, CommandMenu, PaintCanvas, ...
+        ├── lib/                # router, settings (dark mode, movement), canvas helpers
+        ├── components/         # Nav, Footer, CommandMenu, ...
         ├── hero/               # point clouds in the page headers
         ├── pages/              # one file per page, plus CaseStudy for each project
         ├── gallery/            # the 3D gallery on the home page
         └── story/              # the animated day in the footer
 ```
 
-Every page has its own address, colour, header animation and scroll effect. The pause button in the menu stops every automatic movement, and visitors who ask
-their system for less motion start with it paused. Ctrl or ⌘ K opens the search.
+Every page has its own address, colour, header animation and scroll effect. Visitors who ask
+their system for less motion see the pages without automatic movement. Ctrl or ⌘ K opens the search.
 
 The figure on the bench in the gallery is modelled in `src/gallery/sitter.ts`.
 
 Charmi's photo is `client/public/charmi.jpg`. The drawn version in `src/story/girl.ts` is used only for the footer story.
 
 The home page is a walk through six 3D rooms (three.js). Scrolling moves the visitor from the salon,
-down the stairs and through the doors: holograms for projects, a library for research, a plasma ring
-for experience, a turning stage for certificates and a garden for contact. Wall lamps can be clicked.
-Browsers without WebGL get a plain list. The rooms are in `src/gallery/room.ts`, the holograms in
+down the stairs and through the doors: holograms for projects, each in front of its own scene, a library
+with printed papers for research, a moving sculpture of hanging spheres for experience, certificates that close out of small tiles,
+and a garden for contact, where Charmi works and drinks coffee. Wall lamps can be clicked.
+Browsers without WebGL get a plain list. The rooms are in `src/gallery/room.ts`, the project scenes
+in `src/gallery/booths.ts`, the office objects in `src/gallery/office.ts`, the holograms in
 `src/gallery/holograms.ts`, and what is shown where is in `src/gallery/works.ts`, mostly taken
 from `src/data.ts`.
 
@@ -82,8 +84,7 @@ Photo paths are relative to `client/public/`.
 
 The pictures in `client/public/gallery` illustrate the topics; they are not output of the projects.
 
-- Oak, plaster, walnut, wool and jersey surfaces, the armchair, coffee table, vase, tea set and plants, the park behind the garden (panorama `lilienstein`), the leaves and bark of its tree, and the bust, cake, camera and covered car models: [Poly Haven](https://polyhaven.com), CC0. The other 3D objects, the mosaics and all screens were made for this site.
-- Paintings and mirror-work plates on the art wall (`gallery/works/art-*.jpg`): Charmi Padh, all rights reserved.
+- Oak, plaster, walnut, wool and jersey surfaces, the plants, and the scanned objects in `gallery/furniture` (books, lamp, clock, cabinet, camera, covered car, microscope, laboratory glass, circuit board, bust, cash register, extinguisher, notebook, pens), the views in `gallery/scenes` (panoramas `urban_street_01`, `parking_garage`, `canary_wharf`, `docklands_01`, `roof_garden`, `wide_street_01`), the park behind the garden (panorama `lilienstein`), the leaves and bark of its tree, and the camera in `eye`: [Poly Haven](https://polyhaven.com), CC0. The other 3D objects, the mosaics and all screens were made for this site.
 - `road`: rawpixel, CC0. `voice`: rafabendo, Wikimedia Commons, CC0.
 - `windows` also shows a night photo by D Coetzee, Flickr, CC0.
 - `plasma`: U.S. Department of Energy, public domain.

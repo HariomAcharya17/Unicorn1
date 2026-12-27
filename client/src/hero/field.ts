@@ -7,13 +7,13 @@ const COLORS: Record<ShapeName, [string, string, string]> = {
   eye: ["#ff93a4", "#ffc9b0", "#fff0ea"],
   network: ["#d08cf0", "#ffb0d0", "#fff0f8"],
   atom: ["#9d8cff", "#e0a6ff", "#ffd3ea"],
-  plasma: ["#ff6f7d", "#ffb08a", "#ffeedd"],
+  stairs: ["#ff6f7d", "#ffb08a", "#ffeedd"],
   medal: ["#c792ff", "#ffb3c8", "#fff0d8"],
   skyline: ["#f08fb0", "#ffc4b4", "#fff2ee"],
   globe: ["#8fd49a", "#ffb4cc", "#ffffff"],
 };
 /** A resting tilt, so flat and deep shapes both read well. */
-const TILT: Record<ShapeName, [number, number]> = { eye: [0, -0.22], network: [0.1, -0.45], atom: [0.15, -0.3], plasma: [0.62, 0], medal: [0, -0.35], skyline: [0.2, -0.45], globe: [0.2, 0] };
+const TILT: Record<ShapeName, [number, number]> = { eye: [0, -0.22], network: [0.1, -0.45], atom: [0.15, -0.3], stairs: [0.24, 0], medal: [0, -0.35], skyline: [0.2, -0.45], globe: [0.2, 0] };
 
 export interface Field {
   resize: () => void;
@@ -158,7 +158,7 @@ export function createField(canvas: HTMLCanvasElement, name: ShapeName, moving: 
       u.uTime.value = time;
       u.uOut.value = out;
       const [x, y] = TILT[name];
-      points.rotation.y = name === "plasma" ? time * 0.16 : y + Math.sin(time * 0.25) * 0.2;
+      points.rotation.y = name === "stairs" ? time * 0.16 : y + Math.sin(time * 0.25) * 0.2;
       holder.rotation.set(x + eye.y * 0.18, eye.x * 0.35, 0);
       renderer.render(scene, camera);
     },
